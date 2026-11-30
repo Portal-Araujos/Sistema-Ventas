@@ -189,9 +189,12 @@ model Usuario {
   notificaciones         Notificacion[]       @relation("NotificacionesUsuario")
   marketingCargas        MarketingCarga[]
   marketingAuditorias    MarketingAuditoria[] @relation("AuditoriasMarketingUsuario")
+<<<<<<< HEAD
   lecturasMensajes       LecturaMensajeTicket[]
   lecturasNotificaciones LecturaNotificacion[]
   suscripcionesPush      SuscripcionPush[]
+=======
+>>>>>>> 1ac29c761f76089b1c116b7daf5ecce890a0269d
   @@map("usuarios")
 }
 
@@ -670,6 +673,7 @@ model MarketingAuditoria {
   @@index([createdAt])
 }
 
+<<<<<<< HEAD
 model LecturaNotificacion {
   notificacionId Int
   usuarioId String
@@ -691,6 +695,8 @@ model SuscripcionPush {
   @@map("suscripciones_push")
 }
 
+=======
+>>>>>>> 1ac29c761f76089b1c116b7daf5ecce890a0269d
 model CatalogoElectro {
   id          Int      @id @default(autoincrement())
   codigo      String   @unique // El SKU o Código único del equipo
