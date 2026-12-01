@@ -125,6 +125,7 @@ export type DocumentoAnalisis = ClienteCartera & {
   fechaVenceISO: string | null;
   finGraciaISO: string | null;
   esReventa: boolean;
+  motivoBloqueoReventa?: string;
   inconsistente: boolean;
   motivoRevision?: string;
 };
@@ -332,8 +333,10 @@ export function aISO(fecha: Date): string {
 export function analizarCartera(
   carga: DatosCargaSemaforo,
   filas: ClienteCartera[],
+  ahora = new Date(),
 ): AnalisisCartera {
-  const fechaCorte = fechaCorteDeCarga(carga);
+  const fechaLocal = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guayaquil", year: "numeric", month: "2-digit", day: "2-digit" }).format(ahora);
+  const fechaCorte = new Date(`${fechaLocal}T00:00:00Z`);
   const fechaCorteMs = fechaCorte.getTime();
   const anioMinimo = carga.anioMinimoSinContrato ?? null;
 
@@ -361,6 +364,12 @@ export function analizarCartera(
   const categoriasPorGrupo = new Map<GrupoSemaforoId, Set<string>>();
   const provincias = new Set<string>();
   const documentosVistos = new Set<string>();
+  const bloqueosGlobales = new Map<string, Set<string>>();
+  const bloquear = (clave: string, motivo: string) => {
+    const motivos = bloqueosGlobales.get(clave) ?? new Set<string>();
+    motivos.add(motivo);
+    bloqueosGlobales.set(clave, motivos);
+  };
 
   for (const grupo of GRUPOS_SEMAFORO) {
     categoriasPorGrupo.set(grupo.id, new Set());
@@ -368,11 +377,15 @@ export function analizarCartera(
 
   for (const fila of filas) {
     const grupo = grupoDeCategoria(fila.categoriaOrigen);
-    if (!grupo) continue;
+    if (!grupo) {
+      if (fila.identificacion.trim()) bloquear(claveIdentificacion(fila.identificacion), "categoría no reconocida");
+      continue;
+    }
 
     const categoriaOriginal =
       String(fila.categoriaOrigen ?? "").trim() || "SIN CATEGORÍA";
     const idKey = claveIdentificacion(fila.identificacion);
+    if (!fila.identificacion.trim()) bloquear(idKey, "identificación vacía");
     categorias.add(categoriaOriginal);
     categoriasPorGrupo.get(grupo)!.add(categoriaOriginal);
     const provincia = String(fila.provincia ?? "").trim();
@@ -435,22 +448,20 @@ export function analizarCartera(
       motivo = "Documento duplicado en la carga";
     } else if (!inconsistente && vence && cuotas !== null) {
       const pagoMontos = porcentajePagado(abonado, total);
-      const pagoCuotas = porcentajePagado(cob, ctas);
-      if (pagoMontos === null || pagoCuotas === null) {
+      if (pagoMontos === null) {
         motivo = "No se pudo calcular el porcentaje pagado";
       } else {
-        const peorPago = Math.min(pagoMontos, pagoCuotas);
-        const limite = finGracia(vence);
-        if (fechaCorteMs > limite.getTime()) {
+        const diasVencidos = Math.floor((fechaCorteMs - vence.getTime()) / 86_400_000);
+        if (vence.getUTCFullYear() < fechaCorte.getUTCFullYear()) {
           estado = "ROJO";
-        } else if (cuotas === 1) {
-          estado = "VERDE";
-        } else if (peorPago > 0.75 && peorPago < 1) {
-          estado = "AMARILLO";
-        } else if (peorPago >= 0.5 && peorPago <= 0.75) {
+        } else if (diasVencidos > 30) {
           estado = "NARANJA";
-        } else if (peorPago < 0.5) {
-          estado = "ROJO";
+        } else if (pagoMontos > 0.75 && pagoMontos < 1) {
+          estado = "VERDE";
+        } else if (pagoMontos >= 0.5 && pagoMontos <= 0.75) {
+          estado = "AMARILLO";
+        } else if (pagoMontos >= 0 && pagoMontos < 0.5) {
+          estado = "NARANJA";
         } else {
           motivo = "Porcentaje pagado fuera de rango";
         }
@@ -458,7 +469,10 @@ export function analizarCartera(
     }
 
     estadoDelCliente.tienePendiente = true;
-    if (estado !== "VERDE") estadoDelCliente.bloqueado = true;
+    if (estado !== "VERDE") {
+      estadoDelCliente.bloqueado = true;
+      bloquear(idKey, estado.toLowerCase());
+    }
 
     documentos.push({
       ...fila,
@@ -479,7 +493,7 @@ export function analizarCartera(
     const conjunto = new Set<string>();
     for (const [idKey, estado] of estadoCliente.get(grupo.id)!) {
       if (
-        !estado.bloqueado &&
+        !estado.bloqueado && !bloqueosGlobales.has(idKey) &&
         (anioMinimo === null || contratoFinalizado.get(grupo.id)!.has(idKey))
       ) {
         conjunto.add(idKey);
@@ -490,6 +504,8 @@ export function analizarCartera(
   }
 
   for (const documento of documentos) {
+    const motivos = bloqueosGlobales.get(claveIdentificacion(documento.identificacion));
+    if (motivos) documento.motivoBloqueoReventa = [...motivos].join(", ");
     documento.esReventa =
       reventa.get(documento.grupo)?.has(claveIdentificacion(documento.identificacion)) ??
       false;
@@ -531,6 +547,7 @@ export function analizarCartera(
         reventa
           .get(documento.grupo)
           ?.has(claveIdentificacion(documento.identificacion)) ?? false,
+      motivoBloqueoReventa: [...(bloqueosGlobales.get(claveIdentificacion(documento.identificacion)) ?? [])].join(", ") || undefined,
       inconsistente: false,
     }),
   );

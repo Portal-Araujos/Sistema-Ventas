@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { type VendedorEnvio } from "@/lib/marketing";
 
 type Props = {
@@ -20,12 +21,14 @@ export default function EnviarTicket({
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState("");
   const [resultado, setResultado] = useState("");
+  const [ticketId, setTicketId] = useState<number | null>(null);
 
   const enviar = async () => {
     if (!vendedorId || claves.length === 0) return;
     setEnviando(true);
     setError("");
     setResultado("");
+    setTicketId(null);
     try {
       const respuesta = await fetch("/api/marketing/envios", {
         method: "POST",
@@ -39,12 +42,14 @@ export default function EnviarTicket({
       const cuerpo = (await respuesta.json()) as {
         error?: string;
         ticketCodigo?: string;
+        ticketId?: number;
         enviados?: number;
       };
       if (!respuesta.ok) throw new Error(cuerpo.error || "No se pudo enviar");
       setResultado(
         `Ticket ${cuerpo.ticketCodigo} enviado con ${cuerpo.enviados} cliente(s).`,
       );
+      setTicketId(cuerpo.ticketId ?? null);
       await onEnviado();
     } catch (errorEnvio) {
       setError(
@@ -92,6 +97,7 @@ export default function EnviarTicket({
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}
       {resultado && <p className="text-sm text-green-700">{resultado}</p>}
+      {ticketId !== null && <Link className="text-sm font-semibold text-primary underline" href={`/tickets?ticketId=${ticketId}`}>Abrir ticket</Link>}
     </section>
   );
 }

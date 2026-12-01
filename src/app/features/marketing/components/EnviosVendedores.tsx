@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import Link from "next/link";
 import {
   etiquetaMotivos,
   ordenarPorUbicacion,
@@ -36,6 +37,7 @@ type RegistroResumen = {
   vendedorNombre: string | null;
   fecha: string;
   cantidad: number;
+  contratosNuevos: number;
 };
 
 type EnvioResponse = {
@@ -295,6 +297,7 @@ export default function EnviosVendedores({
                 </th>
                 <th className="py-2">Vendedor</th>
                 <th className="py-2">Estado</th>
+                <th className="py-2">Contrato nuevo</th>
                 <th className="py-2">Ticket</th>
               </tr>
             </thead>
@@ -341,6 +344,7 @@ export default function EnviosVendedores({
                         </span>
                       )}
                     </td>
+                    <td className="py-2">{cliente.enviado ? (cliente.contratoNuevo ? `Sí: ${cliente.contratoNuevo}` : "No encontrado") : "—"}</td>
                     <td className="py-2 text-xs text-gray-600">
                       {cliente.enviado ? (
                         <>
@@ -362,6 +366,7 @@ export default function EnviosVendedores({
         </div>
 
         <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-3 text-sm">
+          <button type="button" className="rounded-md border border-gray-300 px-3 py-1" onClick={() => setSeleccion((actual) => new Set([...actual, ...filtrados.filter((cliente) => !cliente.enviado).map((cliente) => cliente.clave)]))}>Seleccionar todos los pendientes filtrados</button>
           <button
             type="button"
             disabled={paginaActual <= 1}
@@ -423,17 +428,19 @@ export default function EnviosVendedores({
                   <th className="py-2">Vendedor</th>
                   <th className="py-2">Fecha</th>
                   <th className="py-2 text-right">Clientes</th>
+                  <th className="py-2 text-right">Con contrato nuevo</th>
                 </tr>
               </thead>
               <tbody>
                 {(datos?.registros ?? []).slice(0, 10).map((registro) => (
                   <tr key={registro.id} className="border-b border-gray-100">
                     <td className="py-2 font-semibold">
-                      {registro.ticketCodigo ?? "—"}
+                      {registro.ticketId ? <Link className="text-primary underline" href={`/tickets?ticketId=${registro.ticketId}`}>{registro.ticketCodigo ?? "Abrir"}</Link> : registro.ticketCodigo ?? "—"}
                     </td>
                     <td className="py-2">{registro.vendedorNombre ?? "—"}</td>
                     <td className="py-2">{fechaCorta(registro.fecha)}</td>
                     <td className="py-2 text-right">{registro.cantidad}</td>
+                    <td className="py-2 text-right">{registro.contratosNuevos}</td>
                   </tr>
                 ))}
               </tbody>

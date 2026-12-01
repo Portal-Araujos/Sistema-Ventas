@@ -5,6 +5,7 @@ import { CalendarDays, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   COLUMNAS_SEMAFORO,
+  COLUMNAS_ENVIOS,
   FILTROS_SEMAFORO_VACIOS,
   GRUPOS_SEMAFORO,
   type EstadoFiltroEnvio,
@@ -64,6 +65,7 @@ export default function SemaforoAdmin() {
     ...COLUMNAS_SEMAFORO,
   ]);
   const [modalColumnas, setModalColumnas] = useState(false);
+  const [columnasEnvios, setColumnasEnvios] = useState<string[]>([...COLUMNAS_ENVIOS]);
   const [identificacionPagados, setIdentificacionPagados] = useState("");
   const [pagados, setPagados] = useState<DocumentoPagado[]>([]);
   const [cargandoPagados, setCargandoPagados] = useState(false);
@@ -216,6 +218,7 @@ export default function SemaforoAdmin() {
       }
 
       if (tab === "envios") {
+        parametros.set("columnas", columnasEnvios.join(","));
         if (busquedaEnvios) parametros.set("busqueda", busquedaEnvios);
         if (estadoEnvios !== "todos") parametros.set("estado", estadoEnvios);
         if (ubicacionEnvios) parametros.set("ubicacion", ubicacionEnvios);
@@ -266,6 +269,7 @@ export default function SemaforoAdmin() {
   return (
     <div className="flex flex-col gap-5">
       <CargaExcel onCargado={despuesDeCargar} />
+      {tab === "envios" && <Button variant="outline" onClick={() => setModalColumnas(true)}>Configurar columnas de exportación</Button>}
 
       <div className="rounded-xl border border-gray-200 bg-white p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -304,10 +308,22 @@ export default function SemaforoAdmin() {
         <div className="text-xs text-gray-500">
           <p>
             Carga consultada: <strong>{datos.carga.semana}</strong> ·{" "}
-            <strong>{datos.carga.nombreArchivo}</strong> · Corte{" "}
+            <strong>{datos.carga.nombreArchivo}</strong> · Evaluación{" "}
             {datos.carga.fechaCorteISO} ·{" "}
             {datos.carga.totalRegistros.toLocaleString("es-EC")} registros
           </p>
+        </div>
+      )}
+
+      {datos?.carga && (
+        <div className="rounded-lg border border-gray-200 bg-white p-3 text-xs leading-5 text-gray-700">
+          <p className="mb-1 font-semibold">Significado de los colores · evaluación al {datos.carga.fechaCorteISO}</p>
+          <p>🔴 Rojo: contrato pendiente vencido en un año anterior.</p>
+          <p>🟠 Naranja: más de 30 días vencido en el año actual o menos del 50 % pagado.</p>
+          <p>🟡 Amarillo: entre 50 % y 75 % pagado, sin superar 30 días de vencimiento.</p>
+          <p>🟢 Verde: más del 75 % pagado, sin superar 30 días de vencimiento.</p>
+          <p>⚪ Revisión: datos incompletos, duplicados o inconsistentes.</p>
+          <p className="mt-1">El porcentaje se calcula con el monto abonado y el total. Una reventa se bloquea si el cliente tiene algún contrato no verde, incluso en otra categoría.</p>
         </div>
       )}
 
@@ -395,9 +411,11 @@ export default function SemaforoAdmin() {
 
       {modalColumnas && (
         <ModalColumnas
-          columnasVisibles={columnasVisibles}
+          columnas={tab === "envios" ? COLUMNAS_ENVIOS : COLUMNAS_SEMAFORO}
+          columnasVisibles={tab === "envios" ? columnasEnvios : columnasVisibles}
           onAplicar={(columnas) => {
-            setColumnasVisibles(columnas);
+            if (tab === "envios") setColumnasEnvios(columnas);
+            else setColumnasVisibles(columnas);
             setModalColumnas(false);
           }}
           onCerrar={() => setModalColumnas(false)}

@@ -158,7 +158,7 @@ export function libroResumen({
     filas: [
       ["Semana", carga.semana],
       ["Fecha y hora de carga", carga.createdAt],
-      ["Fecha de corte", carga.fechaCorteISO],
+      ["Fecha de evaluación", carga.fechaCorteISO],
       ["Registros cargados", carga.totalRegistros.toLocaleString("es-EC")],
       [
         "Identificaciones únicas",
@@ -229,10 +229,12 @@ export function libroEnvios({
   candidatos,
   conteos,
   registros,
+  columnas,
 }: {
   candidatos: CandidatoEnvio[];
   conteos: ConteoVendedor[];
   registros: RegistroEnvio[];
+  columnas?: string[];
 }): ExcelJS.Workbook {
   const libro = new ExcelJS.Workbook();
   libro.creator = "Sistema de Ventas";
@@ -254,6 +256,7 @@ export function libroEnvios({
     "Ticket",
     "Fecha envío",
     "Vendedor asignado",
+    "Contrato nuevo",
   ];
   const filasClientes = candidatos.map((cliente) => [
     cliente.identificacion,
@@ -268,13 +271,14 @@ export function libroEnvios({
     cliente.ticketCodigo || "—",
     cliente.enviado ? formatearFecha(cliente.fechaEnvio) : "—",
     cliente.vendedorNombre || "—",
+    cliente.enviado ? (cliente.contratoNuevo ? `Sí: ${cliente.contratoNuevo}` : "No encontrado") : "—",
   ]);
+  const indices = columnas?.length ? columnasClientes.map((columna, indice) => columnas.includes(columna) ? indice : -1).filter((indice) => indice >= 0) : columnasClientes.map((_, indice) => indice);
   escribirTabla({
     hoja: hojaClientes,
-    columnas: columnasClientes,
-    filas: filasClientes,
-    rellenoPorFila: (fila) =>
-      fila[8] === "Enviado" ? RELLENO_ENVIADO : RELLENO_PENDIENTE,
+    columnas: indices.map((indice) => columnasClientes[indice]),
+    filas: filasClientes.map((fila) => indices.map((indice) => fila[indice])),
+    rellenoPorFila: (_, indice) => candidatos[indice].enviado ? RELLENO_ENVIADO : RELLENO_PENDIENTE,
   });
 
   const hojaVendedores = libro.addWorksheet("Enviados por vendedor");
@@ -290,12 +294,13 @@ export function libroEnvios({
   const hojaTickets = libro.addWorksheet("Últimos tickets");
   escribirTabla({
     hoja: hojaTickets,
-    columnas: ["Ticket", "Vendedor", "Fecha", "Clientes"],
+    columnas: ["Ticket", "Vendedor", "Fecha", "Clientes", "Con contrato nuevo"],
     filas: registros.map((registro) => [
       registro.ticketCodigo ?? "—",
       registro.vendedorNombre ?? "—",
       formatearFecha(registro.fecha),
       registro.clientes.length.toLocaleString("es-EC"),
+      String(registro.contratosNuevos ?? 0),
     ]),
   });
 

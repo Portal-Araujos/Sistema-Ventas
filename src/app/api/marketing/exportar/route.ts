@@ -94,6 +94,7 @@ export async function GET(request: Request) {
         params.get("ordenUbicacion") ?? "",
       );
       libro = libroEnvios({
+        columnas: (params.get("columnas") ?? "").split(",").filter(Boolean),
         candidatos: ordenUbicacion
           ? ordenarPorUbicacion(candidatosFiltrados, ordenUbicacion)
           : candidatosFiltrados,

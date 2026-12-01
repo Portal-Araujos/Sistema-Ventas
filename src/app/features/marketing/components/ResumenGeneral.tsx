@@ -53,7 +53,7 @@ export default function ResumenGeneral({ datos }: { datos: SemaforoResponse }) {
       <div className="grid grid-cols-1 gap-4 rounded-xl border border-gray-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-6">
         <Dato etiqueta="Semana" valor={carga.semana} />
         <Dato etiqueta="Fecha y hora de carga" valor={fechaHora(carga.createdAt)} />
-        <Dato etiqueta="Fecha de corte" valor={fecha(carga.fechaCorteISO)} />
+        <Dato etiqueta="Fecha de evaluación" valor={fecha(carga.fechaCorteISO)} />
         <Dato
           etiqueta="Registros cargados"
           valor={carga.totalRegistros.toLocaleString("es-EC")}

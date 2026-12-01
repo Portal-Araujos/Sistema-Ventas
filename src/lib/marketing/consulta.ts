@@ -16,6 +16,7 @@ import {
   type TabSemaforo,
 } from "./semaforo";
 import type { ClienteCartera } from "./types";
+import { claveIdentificacion } from "./semaforo";
 
 type ClienteCarteraRow = {
   fila: number;
@@ -142,10 +143,31 @@ export async function datosDeEnvios() {
   ]);
 
   const registros = parsearRegistrosEnvio(auditorias);
+  const estados = estadosPorCliente(registros);
+  if (registros.length) {
+    const ventas = await prisma.venta.findMany({
+      where: { numeroCedula: { not: null }, createdAt: { gte: new Date(registros[registros.length - 1].fecha) } },
+      select: { numeroCedula: true, numContrato: true, createdAt: true },
+      orderBy: { createdAt: "asc" },
+    });
+    const vendidos = new Map<string, Set<string>>();
+    for (const venta of ventas) {
+      if (!venta.numeroCedula?.trim() || !venta.numContrato.trim()) continue;
+      const clave = claveIdentificacion(venta.numeroCedula);
+      const envio = registros.find((registro) => new Date(registro.fecha) <= venta.createdAt && registro.clientes.some((cliente) => cliente.clave === clave));
+      if (!envio) continue;
+      const clientes = vendidos.get(envio.id) ?? new Set<string>();
+      clientes.add(clave);
+      vendidos.set(envio.id, clientes);
+      const estado = estados.get(clave);
+      if (estado?.ticketId === envio.ticketId) estado.contratoNuevo = venta.numContrato;
+    }
+    for (const registro of registros) registro.contratosNuevos = vendidos.get(registro.id)?.size ?? 0;
+  }
   return {
     registros,
     vendedores,
-    estados: estadosPorCliente(registros),
+    estados,
     conteos: conteosPorVendedor(registros),
   };
 }

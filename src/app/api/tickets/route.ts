@@ -417,7 +417,7 @@ export async function POST(request: Request) {
                 tipo: tipo || "General",
                 asunto,
                 prioridad: prioridad || "Media",
-                institucionId,
+                institucionId: institucionId || null,
                 creadorId: userId,
                 asignados: asignadosData,
                 fechaLimite: fechaLimiteCalc,

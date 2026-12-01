@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { enviarPushNotificaciones } from "@/lib/push";
 import { generarSiguienteCodigoTicket } from "@/lib/tickets/codigo";
 import {
   forbiddenResponse,
@@ -21,8 +22,6 @@ import {
   datosDeEnvios,
   obtenerCarga,
 } from "@/lib/marketing/consulta";
-
-const INSTITUCION_SISTEMA = "[SISTEMA] Cartera Marketing";
 
 export async function GET(request: Request) {
   const session = await getApiSession();
@@ -52,6 +51,7 @@ export async function GET(request: Request) {
         vendedorNombre: registro.vendedorNombre,
         fecha: registro.fecha,
         cantidad: registro.clientes.length,
+        contratosNuevos: registro.contratosNuevos ?? 0,
       })),
     });
   } catch (error) {
@@ -85,16 +85,12 @@ export async function POST(request: Request) {
       );
     }
 
-    const [carga, envios, vendedor, institucion] = await Promise.all([
+    const [carga, envios, vendedor] = await Promise.all([
       obtenerCarga(cargaId),
       datosDeEnvios(),
       prisma.usuario.findFirst({
         where: { id: vendedorId, activo: true, rol: { nombre: "vendedor" } },
         select: { id: true, nombre: true },
-      }),
-      prisma.institution.findFirst({
-        where: { nombre: INSTITUCION_SISTEMA },
-        select: { id: true },
       }),
     ]);
 
@@ -110,13 +106,6 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    if (!institucion) {
-      return NextResponse.json(
-        { error: `Falta la institución de sistema «${INSTITUCION_SISTEMA}»` },
-        { status: 400 },
-      );
-    }
-
     const candidatos = construirCandidatos(
       analizarCarga(carga),
       carga.clientes.map(aClienteCartera),
@@ -163,7 +152,10 @@ export async function POST(request: Request) {
       motivo: etiquetaMotivos(cliente.motivos),
     }));
 
-    const resultado = await prisma.$transaction(async (tx) => {
+    let resultado: { ticket: { id: number; codigo: string }; avisoId: number | null } | null = null;
+    for (let intento = 0; intento < 10 && !resultado; intento++) {
+      try {
+        resultado = await prisma.$transaction(async (tx) => {
       const codigo = await generarSiguienteCodigoTicket(tx);
       const ticket = await tx.ticketGestion.create({
         data: {
@@ -172,7 +164,6 @@ export async function POST(request: Request) {
           asunto: `Clientes Marketing — ${semana} — ${vendedor.nombre}`,
           estado: "Abierto",
           prioridad: "Media",
-          institucionId: institucion.id,
           creadorId: session.id,
           asignados: { connect: { id: vendedor.id } },
         },
@@ -199,13 +190,36 @@ export async function POST(request: Request) {
         usuarioId: session.id,
         cliente: tx,
       });
-      return ticket;
-    });
+      const aviso = vendedor.id !== session.id
+        ? await tx.notificacion.create({
+            data: {
+              titulo: "Ticket asignado",
+              mensaje: `${ticket.codigo}: ${ticket.asunto}`,
+              tipoModulo: "TICKETS",
+              usuarioDestinoId: vendedor.id,
+              urlDestino: `/tickets?ticketId=${ticket.id}`,
+            },
+            select: { id: true },
+          })
+        : null;
+      return { ticket, avisoId: aviso?.id ?? null };
+    }, { isolationLevel: "Serializable" });
+      } catch (error) {
+        const code = typeof error === "object" && error && "code" in error ? error.code : null;
+        const target = typeof error === "object" && error && "meta" in error
+          ? String((error.meta as { target?: unknown } | undefined)?.target ?? "")
+          : "";
+        if ((code === "P2034" || (code === "P2002" && target.includes("codigo"))) && intento < 9) continue;
+        throw error;
+      }
+    }
+    if (!resultado) throw new Error("No se pudo generar un código de ticket disponible");
+    if (resultado.avisoId !== null) await enviarPushNotificaciones([resultado.avisoId]);
 
     return NextResponse.json({
       success: true,
-      ticketId: resultado.id,
-      ticketCodigo: resultado.codigo,
+      ticketId: resultado.ticket.id,
+      ticketCodigo: resultado.ticket.codigo,
       enviados: seleccionados.length,
     });
   } catch (error) {

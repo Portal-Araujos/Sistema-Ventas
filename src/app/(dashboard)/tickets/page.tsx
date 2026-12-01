@@ -211,6 +211,7 @@ export default function TicketsPage() {
 
   const handleBuscarEscuela = async (termino: string) => {
     setBusquedaInst(termino);
+    setNuevoTicket((actual) => ({ ...actual, institucionId: "" }));
     if (termino.trim().length < 2) {
       setResultadosInst([]);
       setDropdownInst(false);
@@ -236,8 +237,8 @@ export default function TicketsPage() {
     if (!nuevoTicket.tipo) return alert("Por favor, selecciona el ÁREA RESPONSABLE.");
     
     // 🔥 CAMBIO: Validamos Asunto y Escuela, pero el Mensaje es flexible si hay archivo 🔥
-    if (!nuevoTicket.institucionId || !nuevoTicket.asunto) {
-      return alert("Completa Institución y Asunto.");
+    if (!nuevoTicket.asunto) {
+      return alert("Completa el asunto.");
     }
     if (!nuevoTicket.mensajeInicial.trim() && !archivoNuevoTicket.length) {
       return alert("Debes escribir un mensaje o adjuntar un archivo/audio.");
@@ -931,7 +932,7 @@ export default function TicketsPage() {
 
             <div className="space-y-2 relative">
               <Label className="text-[11px] font-bold text-gray-700 uppercase">
-                Institución *
+                Institución (opcional)
               </Label>
               <div className="relative">
                 <Search

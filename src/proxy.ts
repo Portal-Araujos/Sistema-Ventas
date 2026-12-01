@@ -25,7 +25,9 @@ export async function proxy(request: NextRequest) {
   const loginUrl = (reason?: string) => {
     const url = new URL("/login", request.url);
     if (reason) url.searchParams.set("error", reason);
-    url.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
+    if (pathname !== "/") {
+      url.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
+    }
     return url;
   };
   const rejectRequest = (status = 401) => {

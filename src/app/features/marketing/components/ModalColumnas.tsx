@@ -12,23 +12,24 @@ import {
 } from "@/components/ui/dialog";
 import {
   COLUMNAS_SEMAFORO,
-  type ColumnaSemaforo,
 } from "@/lib/marketing";
 
 type Props = {
   columnasVisibles: string[];
   onAplicar: (columnas: string[]) => void;
   onCerrar: () => void;
+  columnas?: readonly string[];
 };
 
 export default function ModalColumnas({
   columnasVisibles,
   onAplicar,
   onCerrar,
+  columnas = COLUMNAS_SEMAFORO,
 }: Props) {
   const [seleccionadas, setSeleccionadas] = useState<string[]>(columnasVisibles);
 
-  const alternar = (columna: ColumnaSemaforo) => {
+  const alternar = (columna: string) => {
     setSeleccionadas((actuales) =>
       actuales.includes(columna)
         ? actuales.filter((nombre) => nombre !== columna)
@@ -55,7 +56,7 @@ export default function ModalColumnas({
         </DialogHeader>
 
         <div className="grid grid-cols-1 gap-2 py-2 sm:grid-cols-2">
-          {COLUMNAS_SEMAFORO.map((columna) => (
+          {columnas.map((columna) => (
             <label
               key={columna}
               className="flex items-center gap-2 text-sm text-gray-700"
@@ -75,7 +76,7 @@ export default function ModalColumnas({
           <Button
             type="button"
             variant="outline"
-            onClick={() => setSeleccionadas([...COLUMNAS_SEMAFORO])}
+            onClick={() => setSeleccionadas([...columnas])}
           >
             Restablecer
           </Button>

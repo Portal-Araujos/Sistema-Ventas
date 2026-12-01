@@ -3,6 +3,8 @@ import type { ClienteCartera } from "./types";
 
 export type MotivoEnvio = "REVENTA" | "SIN CONTRATO";
 
+export const COLUMNAS_ENVIOS = ["Identificación", "Nombre Cliente", "Motivo", "Categoría", "Ubicación", "Vendedor", "Móvil", "Fecha Vence", "Estado", "Ticket", "Fecha envío", "Vendedor asignado", "Contrato nuevo"] as const;
+
 export type EstadoFiltroEnvio = "todos" | "pendientes" | "enviados";
 export type OrdenUbicacion = "asc" | "desc";
 export type VendedorEnvio = { id: string; nombre: string; email: string };
@@ -40,6 +42,7 @@ export type CandidatoEnvio = {
   ticketCodigo: string | null;
   ticketId: number | null;
   fechaEnvio: string | null;
+  contratoNuevo: string | null;
 };
 
 export type ClienteEnRegistro = {
@@ -57,6 +60,7 @@ export type RegistroEnvio = {
   vendedorNombre: string | null;
   fecha: string;
   clientes: ClienteEnRegistro[];
+  contratosNuevos?: number;
 };
 
 export type EstadoEnvio = {
@@ -65,6 +69,7 @@ export type EstadoEnvio = {
   ticketId: number | null;
   ticketCodigo: string | null;
   fechaEnvio: string;
+  contratoNuevo?: string | null;
 };
 
 export type ConteoVendedor = {
@@ -209,11 +214,14 @@ export function construirCandidatos(
 
   const reventa = new Set(analisis.idsReventa);
   const sinContrato = new Set(
-    analisis.sinContrato.map((documento) =>
+    analisis.sinContrato.filter((documento) => !documento.motivoBloqueoReventa).map((documento) =>
       claveIdentificacion(documento.identificacion),
     ),
   );
   const claves = new Set<string>([...reventa, ...sinContrato]);
+  for (const clave of estados.keys()) {
+    if (representantes.has(clave)) claves.add(clave);
+  }
   const candidatos: CandidatoEnvio[] = [];
 
   for (const clave of claves) {
@@ -242,6 +250,7 @@ export function construirCandidatos(
       ticketCodigo: estado?.ticketCodigo ?? null,
       ticketId: estado?.ticketId ?? null,
       fechaEnvio: estado?.fechaEnvio ?? null,
+      contratoNuevo: estado?.contratoNuevo ?? null,
     });
   }
 

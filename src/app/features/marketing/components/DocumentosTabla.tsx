@@ -80,6 +80,7 @@ export default function DocumentosTabla({
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>Reventa</TableHead>
               {columnas.map((columna) => {
                 if (!esColumnaOrdenableSemaforo(columna)) {
                   return <TableHead key={columna}>{columna}</TableHead>;
@@ -119,6 +120,9 @@ export default function DocumentosTabla({
           <TableBody>
             {documentos.map((documento) => (
               <TableRow key={documento.id} className={CLASES_ESTADO[documento.estado]}>
+                <TableCell className="min-w-40 text-xs">
+                  {documento.motivoBloqueoReventa ? `Bloqueada: ${documento.motivoBloqueoReventa}` : documento.esReventa ? "Disponible" : "No disponible"}
+                </TableCell>
                 {columnas.map((columna) => {
                   const campo = CAMPO_POR_COLUMNA[columna];
                   const valor = documento[campo] ?? "";
