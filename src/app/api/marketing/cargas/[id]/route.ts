@@ -8,7 +8,7 @@ import {
 } from "@/lib/api-auth";
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const session = await getApiSession();
@@ -22,6 +22,7 @@ export async function DELETE(
       select: {
         id: true,
         nombreArchivo: true,
+        empresaId: true,
         activo: true,
         _count: { select: { clientes: true } },
       },
@@ -29,11 +30,11 @@ export async function DELETE(
     if (!carga) {
       return NextResponse.json({ error: "Carga no encontrada" }, { status: 404 });
     }
-    if (carga.activo) {
-      return NextResponse.json(
-        { error: "No se puede eliminar la carga activa" },
-        { status: 400 },
-      );
+    const gestiones = await prisma.marketingAuditoria.count({
+      where: { cargaId: id, accion: { notIn: ["CARGA_SUBIDA", "CARGA_ELIMINADA"] } },
+    });
+    if (gestiones > 0 && new URL(request.url).searchParams.get("confirmarGestiones") !== "true") {
+      return NextResponse.json({ error: "Esta cartera cuenta con gestiones realizadas.", requiereConfirmacion: true, gestiones }, { status: 409 });
     }
 
     await prisma.$transaction(async (tx) => {
@@ -50,6 +51,10 @@ export async function DELETE(
         },
       });
       await tx.marketingCarga.delete({ where: { id: carga.id } });
+      if (carga.activo) {
+        const anterior = await tx.marketingCarga.findFirst({ where: { empresaId: carga.empresaId }, orderBy: { createdAt: "desc" }, select: { id: true } });
+        if (anterior) await tx.marketingCarga.update({ where: { id: anterior.id }, data: { activo: true } });
+      }
     });
 
     return NextResponse.json({ success: true });

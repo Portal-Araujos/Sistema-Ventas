@@ -97,7 +97,7 @@ export const includeCarga = {
   },
 };
 
-export async function obtenerCarga(cargaId: string) {
+export async function obtenerCarga(cargaId: string, empresaId = "principal") {
   if (cargaId) {
     return prisma.marketingCarga.findUnique({
       where: { id: cargaId },
@@ -105,7 +105,7 @@ export async function obtenerCarga(cargaId: string) {
     });
   }
   return prisma.marketingCarga.findFirst({
-    where: { activo: true },
+    where: { activo: true, empresaId },
     orderBy: { createdAt: "desc" },
     include: includeCarga,
   });
@@ -173,7 +173,7 @@ export async function datosDeEnvios() {
 }
 
 export function tabValida(valor: string): TabSemaforo {
-  if (valor === "resumen" || valor === "general" || valor === "sin-contrato") {
+  if (valor === "resumen" || valor === "clasificacion" || valor === "general" || valor === "sin-contrato") {
     return valor;
   }
   if (GRUPOS_SEMAFORO.some((grupo) => grupo.id === valor)) {
@@ -203,7 +203,7 @@ export function baseDocumentosDe(
   tab: TabSemaforo,
 ): DocumentoAnalisis[] {
   if (tab === "sin-contrato") return analisis.sinContrato;
-  if (tab === "general") return [...analisis.documentos, ...analisis.sinContrato];
+  if (tab === "general" || tab === "clasificacion") return [...analisis.documentos, ...analisis.sinContrato];
   return [
     ...analisis.documentos,
     ...analisis.sinContrato.filter((documento) => documento.grupo === tab),

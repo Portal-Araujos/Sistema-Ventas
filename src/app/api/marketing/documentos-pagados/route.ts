@@ -28,7 +28,10 @@ export async function GET(request: Request) {
   }
 
   try {
+    const cargaId = new URL(request.url).searchParams.get("cargaId") || "";
+    const cargaSeleccionada = cargaId ? await prisma.marketingCarga.findUnique({ where: { id: cargaId }, select: { empresaId: true } }) : null;
     const cargas = await prisma.marketingCarga.findMany({
+      where: { empresaId: cargaSeleccionada?.empresaId ?? "principal" },
       orderBy: { createdAt: "desc" },
       include: { clientes: { orderBy: { fila: "asc" } } },
     });

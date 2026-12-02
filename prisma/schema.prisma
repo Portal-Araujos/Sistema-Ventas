@@ -610,7 +610,16 @@ model Notificacion {
   lecturas         LecturaNotificacion[]
   @@map("notificaciones")
 }
+model MarketingEmpresa {
+  id String @id @default(uuid())
+  nombre String @unique
+  cargas MarketingCarga[]
+  @@map("marketing_empresas")
+}
+
 model MarketingCarga {
+  empresaId String @default("principal") @map("empresa_id")
+  empresa MarketingEmpresa @relation(fields: [empresaId], references: [id])
   id             String             @id @default(uuid())
   nombreArchivo  String             @map("nombre_archivo")
   activo         Boolean            @default(true)
@@ -701,4 +710,16 @@ model CatalogoElectro {
   activo      Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+model MarketingFragmentoCarga {
+  cargaTemporal String   @map("carga_temporal")
+  usuarioId     String   @map("usuario_id")
+  indice        Int
+  datos         Bytes
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@id([cargaTemporal, indice])
+  @@index([createdAt])
+  @@map("marketing_fragmentos_carga")
 }

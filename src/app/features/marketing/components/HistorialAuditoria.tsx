@@ -77,12 +77,20 @@ export default function HistorialAuditoria() {
     setProcesando(true);
     setError("");
     try {
-      const respuesta = await fetch("/api/marketing/mantenimiento", {
+      let respuesta = await fetch("/api/marketing/mantenimiento", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ meses: numeroMeses }),
       });
-      const cuerpo = await respuesta.json();
+      let cuerpo = await respuesta.json();
+      if (respuesta.status === 409 && cuerpo.requiereConfirmacion) {
+        if (!window.confirm(`Las carteras incluyen ${cuerpo.gestiones} gestion(es) realizadas. ?Desea continuar?`)) return;
+        respuesta = await fetch("/api/marketing/mantenimiento", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ meses: numeroMeses, confirmarGestiones: true }),
+        });
+        cuerpo = await respuesta.json();
+      }
       if (!respuesta.ok) throw new Error(cuerpo.error ?? "Error al limpiar");
       setModalAbierto(false);
       await cargar();
@@ -106,10 +114,13 @@ export default function HistorialAuditoria() {
     setEliminandoId(id);
     setError("");
     try {
-      const respuesta = await fetch(`/api/marketing/cargas/${id}`, {
-        method: "DELETE",
-      });
-      const cuerpo = await respuesta.json().catch(() => ({}));
+      let respuesta = await fetch(`/api/marketing/cargas/${id}`, { method: "DELETE" });
+      let cuerpo = await respuesta.json().catch(() => ({}));
+      if (respuesta.status === 409 && cuerpo.requiereConfirmacion) {
+        if (!window.confirm(`Esta cartera cuenta con ${cuerpo.gestiones} gestion(es) realizadas. ?Desea eliminarla?`)) return;
+        respuesta = await fetch(`/api/marketing/cargas/${id}?confirmarGestiones=true`, { method: "DELETE" });
+        cuerpo = await respuesta.json().catch(() => ({}));
+      }
       if (!respuesta.ok) throw new Error(cuerpo.error ?? "Error al eliminar");
       await cargar();
     } catch (fallo) {
@@ -147,6 +158,7 @@ export default function HistorialAuditoria() {
           <table className="w-full text-sm">
             <thead className="border-b border-gray-200 text-xs text-gray-500">
               <tr>
+                <th className="p-3 text-left">Empresa</th>
                 <th className="p-3 text-left">Semana</th>
                 <th className="p-3 text-left">Corte</th>
                 <th className="p-3 text-left">IDs únicos</th>
@@ -161,6 +173,7 @@ export default function HistorialAuditoria() {
             <tbody>
               {(datos?.cargas ?? []).map((carga) => (
                 <tr key={carga.id} className="border-b border-gray-100">
+                  <td className="p-3">{carga.empresa}</td>
                   <td className="p-3 text-xs font-semibold text-gray-700">
                     {carga.semana}
                   </td>
@@ -194,7 +207,7 @@ export default function HistorialAuditoria() {
                     </span>
                   </td>
                   <td className="p-3">
-                    {puedeMantener && !carga.activo && (
+                    {puedeMantener && (
                       <button
                         type="button"
                         title="Eliminar carga"
@@ -212,7 +225,7 @@ export default function HistorialAuditoria() {
               ))}
               {!datos?.cargas.length && (
                 <tr>
-                  <td colSpan={9} className="p-6 text-center text-sm text-gray-500">
+                  <td colSpan={10} className="p-6 text-center text-sm text-gray-500">
                     No hay cargas registradas.
                   </td>
                 </tr>

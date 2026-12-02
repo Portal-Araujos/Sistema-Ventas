@@ -21,6 +21,7 @@ import type {
   SemaforoResponse,
 } from "../types";
 import CargaExcel from "./CargaExcel";
+import ClasificacionClientes from "./ClasificacionClientes";
 import DocumentosTabla from "./DocumentosTabla";
 import EnviosVendedores from "./EnviosVendedores";
 import FiltrosDocumentos from "./FiltrosDocumentos";
@@ -29,6 +30,7 @@ import ModalColumnas from "./ModalColumnas";
 import ResumenGeneral from "./ResumenGeneral";
 
 type Snapshot = {
+  empresaId: string;
   cargaId: string;
   tab: TabSemaforo;
   filtros: FiltrosSemaforo;
@@ -38,6 +40,7 @@ type Snapshot = {
 
 const PESTANAS: { id: TabSemaforo; etiqueta: string }[] = [
   { id: "resumen", etiqueta: "Resumen General" },
+  { id: "clasificacion", etiqueta: "Clasificación de clientes" },
   ...GRUPOS_SEMAFORO.map((grupo) => ({
     id: grupo.id as TabSemaforo,
     etiqueta: grupo.etiqueta,
@@ -52,6 +55,9 @@ function claveDe(snapshot: Snapshot): string {
 }
 
 export default function SemaforoAdmin() {
+  const [empresaId, setEmpresaId] = useState("principal");
+  const [empresas, setEmpresas] = useState<{ id: string; nombre: string }[]>([]);
+  useEffect(() => { void fetch("/api/marketing/empresas").then((r) => r.ok ? r.json() : []).then(setEmpresas); }, []);
   const [datos, setDatos] = useState<SemaforoResponse | null>(null);
   const [error, setError] = useState("");
   const [cargaIdSeleccionada, setCargaIdSeleccionada] = useState("");
@@ -75,13 +81,22 @@ export default function SemaforoAdmin() {
   const [ubicacionEnvios, setUbicacionEnvios] = useState("");
   const [ordenUbicacionEnvios, setOrdenUbicacionEnvios] =
     useState<OrdenUbicacion | null>(null);
+  const crearEmpresa = async (nombreEmpresa: string) => {
+    if (!nombreEmpresa.trim()) return;
+    const respuesta = await fetch("/api/marketing/empresas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nombre: nombreEmpresa }) });
+    const empresa = await respuesta.json();
+    if (!respuesta.ok) throw new Error(empresa.error || "No se pudo crear la empresa");
+    setEmpresas((actuales) => [...actuales, empresa]); setDatos(null); setEmpresaId(empresa.id); setCargaIdSeleccionada("");
+  };
   const claveCargadaRef = useRef<string | null>(null);
+  const solicitudRef = useRef(0);
 
   const cargar = useCallback(async (snapshot: Snapshot) => {
     setError("");
-    if (snapshot.tab === "envios") return;
+    const solicitud = ++solicitudRef.current;
     try {
       const parametros = new URLSearchParams();
+      parametros.set("empresaId", snapshot.empresaId);
       if (snapshot.cargaId) parametros.set("cargaId", snapshot.cargaId);
       parametros.set("tab", snapshot.tab);
       parametros.set("pagina", String(snapshot.pagina));
@@ -97,7 +112,8 @@ export default function SemaforoAdmin() {
         { cache: "no-store" },
       );
       if (!respuesta.ok) throw new Error("No se pudo cargar la cartera");
-      setDatos((await respuesta.json()) as SemaforoResponse);
+      const recibidos = (await respuesta.json()) as SemaforoResponse;
+      if (solicitud === solicitudRef.current) setDatos(recibidos);
     } catch {
       setError("No se pudo cargar la cartera de Marketing.");
     }
@@ -112,6 +128,7 @@ export default function SemaforoAdmin() {
   );
 
   const snapshotActual: Snapshot = {
+    empresaId,
     cargaId: cargaIdSeleccionada,
     tab,
     filtros,
@@ -124,7 +141,7 @@ export default function SemaforoAdmin() {
     if (claveCargadaRef.current === claveActual) return;
     recargar(snapshotActual);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cargaIdSeleccionada, tab, filtros, pagina, orden, recargar]);
+  }, [empresaId, cargaIdSeleccionada, tab, filtros, pagina, orden, recargar]);
 
   const cambiarSemana = (id: string) => {
     setCargaIdSeleccionada(id);
@@ -185,7 +202,7 @@ export default function SemaforoAdmin() {
     setCargandoPagados(true);
     try {
       const respuesta = await fetch(
-        `/api/marketing/documentos-pagados?identificacion=${encodeURIComponent(texto)}`,
+        `/api/marketing/documentos-pagados?identificacion=${encodeURIComponent(texto)}&cargaId=${encodeURIComponent(datos?.carga?.id || "")}`,
         { cache: "no-store" },
       );
       if (!respuesta.ok) throw new Error("No se pudo consultar");
@@ -203,7 +220,7 @@ export default function SemaforoAdmin() {
     setError("");
     try {
       const parametros = new URLSearchParams();
-      if (cargaIdSeleccionada) parametros.set("cargaId", cargaIdSeleccionada);
+      if (datos?.carga?.id) parametros.set("cargaId", datos.carga.id);
       parametros.set("tab", tab);
 
       if (tab !== "resumen" && tab !== "envios") {
@@ -261,14 +278,14 @@ export default function SemaforoAdmin() {
     }
   };
 
-  const esVistaGeneral = tab === "general" || tab === "sin-contrato";
+  const esVistaGeneral = tab === "general" || tab === "clasificacion" || tab === "sin-contrato";
   const categoriasVisibles = esVistaGeneral
     ? (datos?.categorias ?? [])
     : (datos?.categoriasPorGrupo[tab as GrupoSemaforoId] ?? []);
 
   return (
     <div className="flex flex-col gap-5">
-      <CargaExcel onCargado={despuesDeCargar} />
+      <CargaExcel empresaId={empresaId} empresas={empresas} onCambiarEmpresa={(id) => { setDatos(null); setEmpresaId(id); setCargaIdSeleccionada(""); setPagina(1); }} onCrearEmpresa={crearEmpresa} onCargado={despuesDeCargar} />
       {tab === "envios" && <Button variant="outline" onClick={() => setModalColumnas(true)}>Configurar columnas de exportación</Button>}
 
       <div className="rounded-xl border border-gray-200 bg-white p-4">
@@ -278,11 +295,11 @@ export default function SemaforoAdmin() {
               <CalendarDays size={18} /> Semana consultada
             </span>
             <select
-              value={cargaIdSeleccionada}
+              value={cargaIdSeleccionada || datos?.carga?.id || ""}
               onChange={(evento) => cambiarSemana(evento.target.value)}
               className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 sm:max-w-md"
             >
-              <option value="">Semana vigente</option>
+              {!datos?.cargasDisponibles?.length && <option value="">Sin carteras cargadas</option>}
               {(datos?.cargasDisponibles ?? []).map((carga) => (
                 <option key={carga.id} value={carga.id}>
                   {carga.semana} — {carga.nombreArchivo}
@@ -295,7 +312,7 @@ export default function SemaforoAdmin() {
             type="button"
             variant="outline"
             onClick={() => void exportarExcel()}
-            disabled={exportando}
+            disabled={exportando || !datos?.carga || tab === "clasificacion"}
             className="self-start"
           >
             <Download size={16} className="mr-2" aria-hidden="true" />
@@ -316,7 +333,8 @@ export default function SemaforoAdmin() {
       )}
 
       {datos?.carga && (
-        <div className="rounded-lg border border-gray-200 bg-white p-3 text-xs leading-5 text-gray-700">
+        <div className="grid gap-3 rounded-lg border border-gray-200 bg-white p-3 text-xs leading-5 text-gray-700 md:grid-cols-2">
+          <div>
           <p className="mb-1 font-semibold">Significado de los colores · evaluación al {datos.carga.fechaCorteISO}</p>
           <p>🔴 Rojo: contrato pendiente vencido en un año anterior.</p>
           <p>🟠 Naranja: más de 30 días vencido en el año actual o menos del 50 % pagado.</p>
@@ -324,6 +342,13 @@ export default function SemaforoAdmin() {
           <p>🟢 Verde: más del 75 % pagado, sin superar 30 días de vencimiento.</p>
           <p>⚪ Revisión: datos incompletos, duplicados o inconsistentes.</p>
           <p className="mt-1">El porcentaje se calcula con el monto abonado y el total. Una reventa se bloquea si el cliente tiene algún contrato no verde, incluso en otra categoría.</p>
+          </div>
+          <div><p className="mb-1 font-semibold">Clasificacion de clientes</p>
+            <p>Premium: al dia, sin atrasos observados en las carteras disponibles.</p>
+            <p>Medio: al dia, con atrasos observados anteriormente.</p>
+            <p>Bajo: tiene al menos una cuota vencida.</p>
+            <p>Por revisar: faltan datos de cuotas vencidas.</p>
+          </div>
         </div>
       )}
 
@@ -365,9 +390,9 @@ export default function SemaforoAdmin() {
       </div>
 
       {tab === "envios" ? (
-        <EnviosVendedores
-          key={cargaIdSeleccionada || "vigente"}
-          cargaId={cargaIdSeleccionada}
+        datos?.carga ? <EnviosVendedores
+          key={datos.carga.id}
+          cargaId={cargaIdSeleccionada || datos?.carga?.id || ""}
           busqueda={busquedaEnvios}
           onBusqueda={setBusquedaEnvios}
           estado={estadoEnvios}
@@ -376,7 +401,9 @@ export default function SemaforoAdmin() {
           onUbicacion={setUbicacionEnvios}
           ordenUbicacion={ordenUbicacionEnvios}
           onOrdenUbicacion={setOrdenUbicacionEnvios}
-        />
+        /> : <p className="text-sm text-gray-500">No hay cartera seleccionada.</p>
+      ) : tab === "clasificacion" ? (
+        datos?.carga ? <ClasificacionClientes key={datos.carga.id} cargaId={datos.carga.id} /> : <p className="text-sm text-gray-500">No hay una cartera seleccionada.</p>
       ) : tab === "resumen" ? (
         datos ? (
           <ResumenGeneral datos={datos} />

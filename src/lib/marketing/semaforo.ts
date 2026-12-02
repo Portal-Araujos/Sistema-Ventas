@@ -31,6 +31,7 @@ export const GRUPOS_SEMAFORO = [
 export type GrupoSemaforoId = (typeof GRUPOS_SEMAFORO)[number]["id"];
 export type TabSemaforo =
   | "resumen"
+  | "clasificacion"
   | "general"
   | "sin-contrato"
   | "envios"

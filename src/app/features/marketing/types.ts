@@ -27,6 +27,7 @@ export type CargaDisponible = {
 export type CarteraCarga = AnalisisCartera["carga"];
 
 export type HistorialCarga = {
+  empresa: string;
   id: string;
   nombreArchivo: string;
   activo: boolean;

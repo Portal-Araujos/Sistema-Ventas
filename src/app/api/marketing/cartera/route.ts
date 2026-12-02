@@ -40,6 +40,7 @@ export async function GET(request: Request) {
 
   try {
     const params = new URL(request.url).searchParams;
+    const empresaId = params.get("empresaId") || "principal";
     const tab = tabValida(params.get("tab") || "resumen");
     const paginaSolicitada = Number(params.get("pagina"));
     const pagina =
@@ -50,6 +51,7 @@ export async function GET(request: Request) {
     const orden = ordenDeParams(params);
 
     const cargasDisponibles = await prisma.marketingCarga.findMany({
+      where: { empresaId },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
@@ -69,9 +71,9 @@ export async function GET(request: Request) {
       activo: carga.activo,
     }));
 
-    const carga = await obtenerCarga(params.get("cargaId") || "");
+    const carga = await obtenerCarga(params.get("cargaId") || "", empresaId);
 
-    if (!carga) {
+    if (!carga || carga.empresaId !== empresaId) {
       return NextResponse.json({
         carga: null,
         cargasDisponibles: listaCargas,

@@ -42,6 +42,7 @@ export async function GET() {
         semanaNumero: true,
         mes: true,
         anio: true,
+        empresa: { select: { nombre: true } },
         creadoPor: { select: { nombre: true } },
         _count: { select: { clientes: true } },
       },
@@ -91,6 +92,7 @@ export async function GET() {
         return {
           id: carga.id,
           nombreArchivo: carga.nombreArchivo,
+          empresa: carga.empresa.nombre,
           activo: carga.activo,
           totalRegistros: carga.totalRegistros,
           clientes: carga._count.clientes,

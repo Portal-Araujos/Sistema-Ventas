@@ -36,6 +36,7 @@ import {
 
 const NOMBRES_ARCHIVO: Record<TabSemaforo, string> = {
   resumen: "Resumen",
+  clasificacion: "Clasificacion",
   general: "General",
   "sin-contrato": "Sin_Contrato",
   envios: "Envios",

@@ -327,7 +327,15 @@ export default function TicketsPage() {
     setEstadoFiltro((prev) => (prev === estado ? null : estado));
   };
 
-  const ticketsFiltrados = tickets.filter((t) => {
+  const ticketsDelArea = tickets.filter((t) => {
+    if (currentUser.puedeVerTodos) return tabActiva === "General" || t.tipo === tabActiva;
+    if (currentUser.rol === "vendedor") return true;
+    if (tabActiva === "MiArea") return t.tipo === currentUser.departamento;
+    if (tabActiva === "Mios") return t.creadorId === currentUser.id || t.asignados?.some((a: any) => a.id === currentUser.id);
+    return true;
+  });
+
+  const ticketsFiltrados = ticketsDelArea.filter((t) => {
     if (filtroCreador && t.creador?.nombre !== filtroCreador) return false;
     if (
       filtroAsignado &&
@@ -358,19 +366,7 @@ export default function TicketsPage() {
     } else {
       if (t.estado === "Cerrado" || t.estado === "Resuelto") return false;
     }
-    if (currentUser.puedeVerTodos) {
-      return tabActiva === "General" || t.tipo === tabActiva;
-    } else if (currentUser.rol === "vendedor") {
-      return true;
-    } else {
-      if (tabActiva === "MiArea") return t.tipo === currentUser.departamento;
-      if (tabActiva === "Mios")
-        return (
-          t.creadorId === currentUser.id ||
-          t.asignados?.some((a: any) => a.id === currentUser.id)
-        );
-      return true;
-    }
+    return true;
   });
   // ORDEN INTELIGENTE (3 NIVELES) 
   const sortedTickets = [...ticketsFiltrados].sort((a, b) => {
@@ -415,11 +411,11 @@ export default function TicketsPage() {
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage,
   );
-  const conteoAbiertos = tickets.filter((t) => t.estado === "Abierto" || t.estado === "Re-Abierto").length;
-  const conteoVencidos = tickets.filter((t) => t.estado === "Vencido").length;
-  const conteoPendientes = tickets.filter((t) => t.estado === "Pendiente").length;
-  const conteoResueltos = tickets.filter((t) => t.estado === "Resuelto").length;
-  const conteoCerrados = tickets.filter((t) => t.estado === "Cerrado").length;
+  const conteoAbiertos = ticketsDelArea.filter((t) => t.estado === "Abierto" || t.estado === "Re-Abierto").length;
+  const conteoVencidos = ticketsDelArea.filter((t) => t.estado === "Vencido").length;
+  const conteoPendientes = ticketsDelArea.filter((t) => t.estado === "Pendiente").length;
+  const conteoResueltos = ticketsDelArea.filter((t) => t.estado === "Resuelto").length;
+  const conteoCerrados = ticketsDelArea.filter((t) => t.estado === "Cerrado").length;
 
   return (
     <div className="p-4 md:p-8 flex flex-col gap-6 min-h-screen bg-gray-50/30 overflow-x-hidden">

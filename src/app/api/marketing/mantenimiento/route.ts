@@ -29,14 +29,19 @@ export async function POST(request: Request) {
       select: {
         id: true,
         nombreArchivo: true,
+        empresaId: true,
         createdAt: true,
         _count: { select: { clientes: true } },
       },
     });
 
-    const protegidas = new Set(
-      inactivas.slice(0, KEEP_RECENTES).map((carga) => carga.id),
-    );
+    const conteos = new Map<string, number>();
+    const protegidas = new Set<string>();
+    for (const carga of inactivas) {
+      const numero = conteos.get(carga.empresaId) ?? 0;
+      if (numero < KEEP_RECENTES) protegidas.add(carga.id);
+      conteos.set(carga.empresaId, numero + 1);
+    }
     const candidatas = inactivas.filter(
       (carga) => carga.createdAt < fechaLimite && !protegidas.has(carga.id),
     );
@@ -51,6 +56,10 @@ export async function POST(request: Request) {
     }
 
     const ids = candidatas.map((carga) => carga.id);
+    const gestiones = await prisma.marketingAuditoria.count({ where: { cargaId: { in: ids }, accion: { notIn: ["CARGA_SUBIDA", "CARGA_ELIMINADA"] } } });
+    if (gestiones && body.confirmarGestiones !== true) {
+      return NextResponse.json({ requiereConfirmacion: true, gestiones, error: "Hay carteras con gestiones realizadas." }, { status: 409 });
+    }
     const clientesEliminados = candidatas.reduce(
       (total, carga) => total + carga._count.clientes,
       0,
