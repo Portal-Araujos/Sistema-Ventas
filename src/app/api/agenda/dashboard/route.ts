@@ -4,8 +4,6 @@ import { jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import prisma from "@/lib/prisma";
 
-
-
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);

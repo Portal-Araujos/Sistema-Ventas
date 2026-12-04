@@ -1,6 +1,9 @@
 "use client";
 
-import { Allowed, usePermissions } from "@/components/shared/PermissionsProvider";
+import {
+  Allowed,
+  usePermissions,
+} from "@/components/shared/PermissionsProvider";
 
 import React, { useState, useEffect, useRef, Suspense } from "react";
 import * as XLSX from "xlsx";
@@ -162,7 +165,11 @@ function ProduccionPageContent() {
   useEffect(() => {
     const pId = searchParams.get("pedidoId");
     if (pId && data.length > 0 && enlaceAbierto.current !== pId) {
-      const grupoEncontrado = data.find((g) => g.codigoOP === pId || g.pedidosAsociados.some((p: any) => p.id === pId));
+      const grupoEncontrado = data.find(
+        (g) =>
+          g.codigoOP === pId ||
+          g.pedidosAsociados.some((p: any) => p.id === pId),
+      );
       if (grupoEncontrado) {
         enlaceAbierto.current = pId;
         setSearchTerm(grupoEncontrado.codigoOP);
@@ -189,18 +196,41 @@ function ProduccionPageContent() {
     setModalDetalleOpen(true);
     setAsignando(true);
     try {
-      const res = await fetch("/api/produccion/asignacion", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pedidoIds: grupo.pedidosAsociados.map((p: any) => p.id) }) });
+      const res = await fetch("/api/produccion/asignacion", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pedidoIds: grupo.pedidosAsociados.map((p: any) => p.id),
+        }),
+      });
       const result = await res.json();
-      if (!res.ok) throw new Error(result.error || "No se pudo asignar el pedido");
-      setGrupoDetalle({ ...grupo, pedidosAsociados: grupo.pedidosAsociados.map((p: any) => {
-        const asignado = result.pedidos.find((a: any) => a.id === p.id);
-        if (!asignado) return p;
-        return { ...p, operarioAsignado: asignado.operarioAsignado, operarioAsignadoId: asignado.operarioAsignadoId, detalles: p.detalles.map((d: any) => ({ ...d, ...asignado.detalles.find((a: any) => a.id === d.id) })) };
-      }) });
+      if (!res.ok)
+        throw new Error(result.error || "No se pudo asignar el pedido");
+      setGrupoDetalle({
+        ...grupo,
+        pedidosAsociados: grupo.pedidosAsociados.map((p: any) => {
+          const asignado = result.pedidos.find((a: any) => a.id === p.id);
+          if (!asignado) return p;
+          return {
+            ...p,
+            operarioAsignado: asignado.operarioAsignado,
+            operarioAsignadoId: asignado.operarioAsignadoId,
+            detalles: p.detalles.map((d: any) => ({
+              ...d,
+              ...asignado.detalles.find((a: any) => a.id === d.id),
+            })),
+          };
+        }),
+      });
     } catch (error) {
-      showToast("error", error instanceof Error ? error.message : "No se pudo asignar el pedido");
+      showToast(
+        "error",
+        error instanceof Error ? error.message : "No se pudo asignar el pedido",
+      );
       setModalDetalleOpen(false);
-    } finally { setAsignando(false); }
+    } finally {
+      setAsignando(false);
+    }
   };
 
   const toggleSeleccionPrenda = (id: string) => {
@@ -221,8 +251,20 @@ function ProduccionPageContent() {
       return;
     }
     setPrendasSeleccionadas(pIds);
-    const responsables = [...new Set<string>(grupoDetalle.pedidosAsociados.flatMap((p: any) => p.detalles).filter((p: any) => pIds.includes(p.id)).map((p: any) => p.operarioAsignadoId).filter(Boolean))];
-    setFormEstado({ estado: "", operarioAsignadoId: esModoAdmin && responsables.length === 1 ? responsables[0] : "" });
+    const responsables = [
+      ...new Set<string>(
+        grupoDetalle.pedidosAsociados
+          .flatMap((p: any) => p.detalles)
+          .filter((p: any) => pIds.includes(p.id))
+          .map((p: any) => p.operarioAsignadoId)
+          .filter(Boolean),
+      ),
+    ];
+    setFormEstado({
+      estado: "",
+      operarioAsignadoId:
+        esModoAdmin && responsables.length === 1 ? responsables[0] : "",
+    });
     setModalEstado(true);
   };
 
@@ -240,13 +282,17 @@ function ProduccionPageContent() {
         }),
       });
       const result = await res.json();
-      if (!res.ok) throw new Error(result.error || "No se pudieron guardar los cambios");
+      if (!res.ok)
+        throw new Error(result.error || "No se pudieron guardar los cambios");
       showToast("exito", "Producción actualizada con éxito.");
       setModalEstado(false);
       setPrendasSeleccionadas([]);
       await cargarDatos();
     } catch (e) {
-      showToast("error", e instanceof Error ? e.message : "Error al guardar los cambios.");
+      showToast(
+        "error",
+        e instanceof Error ? e.message : "Error al guardar los cambios.",
+      );
     } finally {
       setSaving(false);
     }
@@ -314,9 +360,9 @@ function ProduccionPageContent() {
       "Observación",
       "Operario",
       "Estado",
-      "Vendedor", 
-      "Ingreso Taller", 
-      "Fecha Requerida", 
+      "Vendedor",
+      "Ingreso Taller",
+      "Fecha Requerida",
     ]);
 
     const mapaTotales: Record<
@@ -361,7 +407,7 @@ function ProduccionPageContent() {
     wsData.push([]);
     wsData.push(["========================================="]);
     wsData.push(["TOTALES Y RESUMEN DE CORTE DE PRENDAS"]);
-    wsData.push(["SKU", "Prenda (Color, Talla, Género)", "Cantidad Total"]); 
+    wsData.push(["SKU", "Prenda (Color, Talla, Género)", "Cantidad Total"]);
     Object.values(mapaTotales).forEach((item) => {
       wsData.push([item.sku, item.prendaColorTalla, item.cantidadTotal]);
     });
@@ -384,7 +430,7 @@ function ProduccionPageContent() {
             ...item,
             codigoOP: grupo.codigoOP,
             institucionNombre: grupo.institucionNombre,
-            vendedorNombre: grupo.vendedorNombre, 
+            vendedorNombre: grupo.vendedorNombre,
             numContrato: ped.numContrato,
             nombreCliente: ped.nombreCliente,
             ingresoTaller: grupo.fechaInicioTexto,
@@ -594,7 +640,16 @@ function ProduccionPageContent() {
   );
 
   const esModoAdmin = can("produccion:asignar");
-  const responsablesSeleccionados = [...new Set<string>((grupoDetalle?.pedidosAsociados || []).flatMap((p: any) => p.detalles).filter((p: any) => prendasSeleccionadas.includes(p.id)).map((p: any) => p.operarioAsignado?.nombre).filter(Boolean))].join(", ") || "Sin asignar";
+  const responsablesSeleccionados =
+    [
+      ...new Set<string>(
+        (grupoDetalle?.pedidosAsociados || [])
+          .flatMap((p: any) => p.detalles)
+          .filter((p: any) => prendasSeleccionadas.includes(p.id))
+          .map((p: any) => p.operarioAsignado?.nombre)
+          .filter(Boolean),
+      ),
+    ].join(", ") || "Sin asignar";
 
   return (
     <div className="p-4 md:p-8 flex flex-col gap-6 min-h-screen bg-gray-50/30">
@@ -890,17 +945,19 @@ function ProduccionPageContent() {
                             <Printer size={16} />
                           </Button>
                           {!todosCompletos && (
-                            <Allowed permission="produccion:despachar"><Button
-                              size="icon"
-                              variant="ghost"
-                              title="Enviar este pedido a Empaque"
-                              className="h-8 w-8 text-purple-600 hover:bg-purple-50"
-                              onClick={() =>
-                                handleMandarEscuelaEmpaque(item.id)
-                              }
-                            >
-                              <Package size={16} />
-                            </Button></Allowed>
+                            <Allowed permission="produccion:despachar">
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                title="Enviar este pedido a Empaque"
+                                className="h-8 w-8 text-purple-600 hover:bg-purple-50"
+                                onClick={() =>
+                                  handleMandarEscuelaEmpaque(item.id)
+                                }
+                              >
+                                <Package size={16} />
+                              </Button>
+                            </Allowed>
                           )}
                           <Button
                             size="icon"
@@ -1020,7 +1077,10 @@ function ProduccionPageContent() {
                 Prendas por Contrato:
               </p>
               <div className="relative w-full sm:w-64">
-                <Search size={14} className="absolute left-2.5 top-2.5 text-gray-400" />
+                <Search
+                  size={14}
+                  className="absolute left-2.5 top-2.5 text-gray-400"
+                />
                 <Input
                   className="pl-8 h-9 text-xs bg-white border-gray-300 focus:border-primary focus:ring-1 focus:ring-primary outline-none"
                   placeholder="Buscar por cliente o contrato..."
@@ -1032,15 +1092,25 @@ function ProduccionPageContent() {
 
             <div className="space-y-3 pt-2">
               {(() => {
-                if (asignando) return <p role="status" className="p-4 text-sm text-blue-700">Asignando operario responsable…</p>;
+                if (asignando)
+                  return (
+                    <p role="status" className="p-4 text-sm text-blue-700">
+                      Asignando operario responsable…
+                    </p>
+                  );
                 // Lógica del filtro en tiempo real
-                const pedidosFiltrados = grupoDetalle?.pedidosAsociados?.filter((ped: any) => {
-                  if (!busquedaContrato) return true;
-                  const term = busquedaContrato.toLowerCase();
-                  const matchContrato = ped.numContrato?.toLowerCase().includes(term);
-                  const matchCliente = ped.nombreCliente?.toLowerCase().includes(term);
-                  return matchContrato || matchCliente;
-                }) || [];
+                const pedidosFiltrados =
+                  grupoDetalle?.pedidosAsociados?.filter((ped: any) => {
+                    if (!busquedaContrato) return true;
+                    const term = busquedaContrato.toLowerCase();
+                    const matchContrato = ped.numContrato
+                      ?.toLowerCase()
+                      .includes(term);
+                    const matchCliente = ped.nombreCliente
+                      ?.toLowerCase()
+                      .includes(term);
+                    return matchContrato || matchCliente;
+                  }) || [];
 
                 // Mensaje de estado vacío si no encuentra nada
                 if (pedidosFiltrados.length === 0) {
@@ -1074,7 +1144,16 @@ function ProduccionPageContent() {
                             {ped.nombreCliente}
                           </span>
                           <span className="text-xs font-semibold text-blue-700">
-                            Operario responsable: {[...new Set<string>(ped.detalles.map((d: any) => d.operarioAsignado?.nombre).filter(Boolean))].join(", ") || ped.operarioAsignado?.nombre || "Sin asignar"}
+                            Operario responsable:{" "}
+                            {[
+                              ...new Set<string>(
+                                ped.detalles
+                                  .map((d: any) => d.operarioAsignado?.nombre)
+                                  .filter(Boolean),
+                              ),
+                            ].join(", ") ||
+                              ped.operarioAsignado?.nombre ||
+                              "Sin asignar"}
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
@@ -1115,7 +1194,9 @@ function ProduccionPageContent() {
                                 <th className="p-2">Bordado</th>
                                 <th className="p-2">Observación</th>
                                 <th className="p-2 text-center">Operario</th>
-                                <th className="p-2 text-center">Estado Taller</th>
+                                <th className="p-2 text-center">
+                                  Estado Taller
+                                </th>
                                 <th className="p-2 text-center">Acción</th>
                               </tr>
                             </thead>
@@ -1145,8 +1226,12 @@ function ProduccionPageContent() {
                                     </td>
                                     <td className="p-2 font-bold text-gray-800">
                                       {p.tipoRopa}
-                                      <span className={`mt-1 block text-[10px] font-semibold ${p.cambiosProduccion?.length ? "text-amber-700" : "text-gray-400"}`}>
-                                        {p.cambiosProduccion?.length ? `Modificada (${p.cambiosProduccion.length})` : "Sin cambios"}
+                                      <span
+                                        className={`mt-1 block text-[10px] font-semibold ${p.cambiosProduccion?.length ? "text-amber-700" : "text-gray-400"}`}
+                                      >
+                                        {p.cambiosProduccion?.length
+                                          ? `Modificada (${p.cambiosProduccion.length})`
+                                          : "Sin cambios"}
                                       </span>
                                     </td>
                                     <td className="p-2 text-gray-600">
@@ -1195,19 +1280,42 @@ function ProduccionPageContent() {
                                     </td>
                                     <td className="p-2 text-center">
                                       <div className="flex items-center justify-center gap-1">
-                                      {currentUser && p.estadoProduccion !== "Terminado" && !p.guiaDespachoId && !p.recibidoPorVendedor && <CambiosPedido pedidos={[ped]} institucionId={grupoDetalle.institucionId} currentUser={currentUser} detalleInicial={p.id} etiqueta="Cambiar prenda" soloProduccion onRefresh={cargarDatos} />}
-                                      {p.cambiosProduccion?.length > 0 && <HistorialCambioPrenda cambios={p.cambiosProduccion} />}
-                                      <Allowed permission="produccion:despachar"><Button
-                                        size="icon"
-                                        title="Enviar a despacho"
-                                        aria-label="Enviar a despacho"
-                                        className="h-7 w-7 bg-purple-600 hover:bg-purple-700 text-white"
-                                        onClick={() =>
-                                          handleMandarEmpaqueIndividual(p.id)
-                                        }
-                                      >
-                                        <Package size={14} />
-                                      </Button></Allowed>
+                                        {currentUser &&
+                                          p.estadoProduccion !== "Terminado" &&
+                                          !p.guiaDespachoId &&
+                                          !p.recibidoPorVendedor && (
+                                            <CambiosPedido
+                                              pedidos={[ped]}
+                                              institucionId={
+                                                grupoDetalle.institucionId
+                                              }
+                                              currentUser={currentUser}
+                                              detalleInicial={p.id}
+                                              etiqueta="Cambiar prenda"
+                                              soloProduccion
+                                              onRefresh={cargarDatos}
+                                            />
+                                          )}
+                                        {p.cambiosProduccion?.length > 0 && (
+                                          <HistorialCambioPrenda
+                                            cambios={p.cambiosProduccion}
+                                          />
+                                        )}
+                                        <Allowed permission="produccion:despachar">
+                                          <Button
+                                            size="icon"
+                                            title="Enviar a despacho"
+                                            aria-label="Enviar a despacho"
+                                            className="h-7 w-7 bg-purple-600 hover:bg-purple-700 text-white"
+                                            onClick={() =>
+                                              handleMandarEmpaqueIndividual(
+                                                p.id,
+                                              )
+                                            }
+                                          >
+                                            <Package size={14} />
+                                          </Button>
+                                        </Allowed>
                                       </div>
                                     </td>
                                   </tr>
@@ -1216,19 +1324,23 @@ function ProduccionPageContent() {
                           </table>
 
                           <div className="flex justify-end pt-3">
-                            <Allowed permission="produccion:editar"><Button
-                              size="sm"
-                              onClick={() =>
-                                abrirModalEstado(
-                                  prendasSeleccionadas.filter((id) =>
-                                    ped.detalles.some((p: any) => p.id === id),
-                                  ),
-                                )
-                              }
-                              className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs h-8"
-                            >
-                              ⚙️ Cambiar Estado Taller (Seleccionadas)
-                            </Button></Allowed>
+                            <Allowed permission="produccion:editar">
+                              <Button
+                                size="sm"
+                                onClick={() =>
+                                  abrirModalEstado(
+                                    prendasSeleccionadas.filter((id) =>
+                                      ped.detalles.some(
+                                        (p: any) => p.id === id,
+                                      ),
+                                    ),
+                                  )
+                                }
+                                className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs h-8"
+                              >
+                                ⚙️ Cambiar Estado Taller (Seleccionadas)
+                              </Button>
+                            </Allowed>
                           </div>
                         </div>
                       )}
@@ -1279,7 +1391,9 @@ function ProduccionPageContent() {
                     })
                   }
                 >
-                  <option value="">-- Conservar responsables actuales --</option>
+                  <option value="">
+                    -- Conservar responsables actuales --
+                  </option>
                   {catalogos.operarios.map((c: any) => (
                     <option key={c.id} value={c.id}>
                       {c.nombre} ({c.rol})
@@ -1329,14 +1443,16 @@ function ProduccionPageContent() {
             >
               Cancelar
             </Button>
-            <Allowed permission="produccion:editar"><Button
-              size="sm"
-              className="bg-amber-600 hover:bg-amber-700 text-white font-bold"
-              disabled={saving}
-              onClick={handleGuardarEstado}
-            >
-              {saving ? "Guardando..." : "Aplicar Cambios"}
-            </Button></Allowed>
+            <Allowed permission="produccion:editar">
+              <Button
+                size="sm"
+                className="bg-amber-600 hover:bg-amber-700 text-white font-bold"
+                disabled={saving}
+                onClick={handleGuardarEstado}
+              >
+                {saving ? "Guardando..." : "Aplicar Cambios"}
+              </Button>
+            </Allowed>
           </DialogFooter>
         </DialogContent>
       </Dialog>

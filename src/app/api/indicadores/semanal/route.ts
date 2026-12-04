@@ -5,8 +5,6 @@ import prisma from "@/lib/prisma";
 import { cookies } from "next/headers";
 import { jwtVerify } from "jose";
 
-
-
 export async function GET(request: Request) {
   try {
     const cookieStore = await cookies();

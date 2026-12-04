@@ -73,10 +73,13 @@ export default function HistorialPagadosDialog({
               </TableHeader>
               <TableBody>
                 {documentos.map((documento, indice) => (
-                  <TableRow key={`${documento.cargaId}-${documento.fila}-${indice}`}>
+                  <TableRow
+                    key={`${documento.cargaId}-${documento.fila}-${indice}`}
+                  >
                     {COLUMNAS_SEMAFORO.map((columna) => (
                       <TableCell key={columna} className="whitespace-nowrap">
-                        {String(documento[CAMPO_POR_COLUMNA[columna]] ?? "") || "—"}
+                        {String(documento[CAMPO_POR_COLUMNA[columna]] ?? "") ||
+                          "—"}
                       </TableCell>
                     ))}
                   </TableRow>

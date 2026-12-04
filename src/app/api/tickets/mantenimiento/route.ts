@@ -7,8 +7,6 @@ import { jwtVerify } from "jose";
 import { unlink } from "fs/promises";
 import path from "path";
 
-
-
 export async function POST(request: Request) {
   try {
     const cookieStore = await cookies();
@@ -75,7 +73,8 @@ export async function POST(request: Request) {
               fileRemoved = true;
               break;
             } catch (error) {
-              if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+              if ((error as NodeJS.ErrnoException).code !== "ENOENT")
+                throw error;
             }
           }
         } catch (error) {

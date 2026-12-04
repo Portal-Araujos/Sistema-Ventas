@@ -1,11 +1,17 @@
-import { getApiSession, hasPermission, unauthorizedResponse, forbiddenResponse } from "@/lib/api-auth";
+import { vincularBilletesEnVenta } from "@/lib/billetes/vincular";
+import { bloquearPorCambioDeVenta } from "@/lib/billetes/cambio-venta";
+import { activarBilletesDeVenta } from "@/lib/billetes/facturacion";
+import {
+  getApiSession,
+  hasPermission,
+  unauthorizedResponse,
+  forbiddenResponse,
+} from "@/lib/api-auth";
 import { getJwtSecret } from "@/lib/jwt";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { jwtVerify } from "jose";
 import { cookies } from "next/headers";
-
-
 
 const parseId = (val: any) => {
   if (!val) return null;
@@ -93,9 +99,9 @@ export async function GET(request: Request) {
               talla: true,
               bordado: true,
               observacion: true,
-              guiaDespacho: { select: { fechaDespacho: true } }
-            }
-          }
+              guiaDespacho: { select: { fechaDespacho: true } },
+            },
+          },
         },
       });
     }
@@ -213,33 +219,49 @@ export async function POST(request: Request) {
     const numMeses = parseInt(meses) || 1;
     const cuota = parseFloat(cuotaMensual) || (valor - abonoVal) / numMeses;
 
-    const nuevaVenta = await prisma.venta.create({
-      data: {
-        institucionId,
-        vendedorId: userId,
-        numContrato: String(numContrato).trim(),
-        nombreCliente: nombreCliente ? String(nombreCliente).trim() : null,
-        valorContrato: valor,
-        abono: abonoVal,
-        meses: numMeses,
-        mesCobro,
-        cuotaMensual: parseFloat(cuota.toFixed(2)),
-        estadoClienteId: estadoClienteId ? parseInt(estadoClienteId) : null,
-        estadoContratoId: estadoContratoId ? parseInt(estadoContratoId) : null,
-        tipoCobroId: tipoCobroId ? parseInt(tipoCobroId) : null,
-        tipoClienteId: tipoClienteId ? parseInt(tipoClienteId) : null,
-        tieneCedula: Boolean(tieneCedula),
-        numeroCedula: numeroCedula ? String(numeroCedula).trim() : null,
-        estadoTicket: "Pendiente Facturación",
+    const nuevaVenta = await prisma.$transaction(
+      async (tx) => {
+        const nuevaVenta = await tx.venta.create({
+          data: {
+            institucionId,
+            vendedorId: userId,
+            numContrato: String(numContrato).trim(),
+            nombreCliente: nombreCliente ? String(nombreCliente).trim() : null,
+            valorContrato: valor,
+            abono: abonoVal,
+            meses: numMeses,
+            mesCobro,
+            cuotaMensual: parseFloat(cuota.toFixed(2)),
+            estadoClienteId: estadoClienteId ? parseInt(estadoClienteId) : null,
+            estadoContratoId: estadoContratoId
+              ? parseInt(estadoContratoId)
+              : null,
+            tipoCobroId: tipoCobroId ? parseInt(tipoCobroId) : null,
+            tipoClienteId: tipoClienteId ? parseInt(tipoClienteId) : null,
+            tieneCedula: Boolean(tieneCedula),
+            numeroCedula: numeroCedula ? String(numeroCedula).trim() : null,
+            estadoTicket: "Pendiente Facturación",
+          },
+        });
+        await tx.pedido.updateMany({
+          where: { institucionId, numContrato: String(numContrato).trim() },
+          data: {
+            nombreCliente: nombreCliente || "",
+            observacion: observacion || "",
+          },
+        });
+
+        if (body.billetes)
+          await vincularBilletesEnVenta(
+            tx,
+            nuevaVenta.id,
+            userId,
+            body.billetes,
+          );
+        return nuevaVenta;
       },
-    });
-    await prisma.pedido.updateMany({
-      where: { institucionId, numContrato: String(numContrato).trim() },
-      data: {
-        nombreCliente: nombreCliente || "",
-        observacion: observacion || "",
-      },
-    });
+      { timeout: 30000 },
+    );
 
     return NextResponse.json(nuevaVenta, { status: 201 });
   } catch (error) {
@@ -289,16 +311,23 @@ export async function PUT(request: Request) {
         { status: 404 },
       );
 
-    if (numContrato !== undefined && !hasPermission(session, "ventas:editar")) return forbiddenResponse();
-    if ((observacionesFact !== undefined || verificacionFact !== undefined) && !hasPermission(session, "ventas:validar")) return forbiddenResponse();
-    if (session.rol === "vendedor" && ventaDb.vendedorId !== session.id) return forbiddenResponse();
+    if (numContrato !== undefined && !hasPermission(session, "ventas:editar"))
+      return forbiddenResponse();
+    if (
+      (observacionesFact !== undefined || verificacionFact !== undefined) &&
+      !hasPermission(session, "ventas:validar")
+    )
+      return forbiddenResponse();
+    if (session.rol === "vendedor" && ventaDb.vendedorId !== session.id)
+      return forbiddenResponse();
     const updateData: any = {};
     let nuevoEstadoTicket = ventaDb.estadoTicket;
 
     if (numContrato !== undefined) {
       updateData.institucionId = institucionId;
       updateData.numContrato = String(numContrato).trim();
-      if (nombreCliente !== undefined) updateData.nombreCliente = String(nombreCliente || "").trim();
+      if (nombreCliente !== undefined)
+        updateData.nombreCliente = String(nombreCliente || "").trim();
       updateData.valorContrato = parseFloat(valorContrato);
       updateData.abono = parseFloat(abono) || 0;
       updateData.meses = parseInt(meses);
@@ -357,9 +386,24 @@ export async function PUT(request: Request) {
 
     updateData.estadoTicket = nuevoEstadoTicket;
 
-    const ventaActualizada = await prisma.venta.update({
-      where: { id },
-      data: updateData,
+    const ventaActualizada = await prisma.$transaction(async (tx) => {
+      const actualizada = await tx.venta.update({
+        where: { id },
+        data: updateData,
+      });
+      if (
+        numContrato !== undefined &&
+        Number(updateData.valorContrato) !== ventaDb.valorContrato
+      )
+        await bloquearPorCambioDeVenta(
+          tx,
+          id,
+          Number(updateData.valorContrato),
+          session.id,
+        );
+      if (verificacionFact !== undefined)
+        await activarBilletesDeVenta(tx, id, session.id);
+      return actualizada;
     });
 
     return NextResponse.json(ventaActualizada);

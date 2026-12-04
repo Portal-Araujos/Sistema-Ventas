@@ -4,7 +4,6 @@ import * as argon2 from "argon2";
 import { SignJWT } from "jose";
 import prisma from "@/lib/prisma";
 
-
 export async function POST(request: Request) {
   try {
     const jwtSecret = getJwtSecret();

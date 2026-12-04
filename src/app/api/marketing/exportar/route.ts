@@ -65,7 +65,8 @@ function ordenUbicacionDeParams(valor: string): OrdenUbicacion | null {
 export async function GET(request: Request) {
   const session = await getApiSession();
   if (!session) return unauthorizedResponse();
-  if (!hasPermission(session, "marketing:administrar")) return forbiddenResponse();
+  if (!hasPermission(session, "marketing:administrar"))
+    return forbiddenResponse();
 
   try {
     const params = new URL(request.url).searchParams;

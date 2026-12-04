@@ -10,9 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  COLUMNAS_SEMAFORO,
-} from "@/lib/marketing";
+import { COLUMNAS_SEMAFORO } from "@/lib/marketing";
 
 type Props = {
   columnasVisibles: string[];
@@ -27,7 +25,8 @@ export default function ModalColumnas({
   onCerrar,
   columnas = COLUMNAS_SEMAFORO,
 }: Props) {
-  const [seleccionadas, setSeleccionadas] = useState<string[]>(columnasVisibles);
+  const [seleccionadas, setSeleccionadas] =
+    useState<string[]>(columnasVisibles);
 
   const alternar = (columna: string) => {
     setSeleccionadas((actuales) =>

@@ -215,8 +215,8 @@ export default function EnviosVendedores({
               Envío de clientes a vendedores
             </p>
             <p className="text-xs text-gray-500">
-              Clientes con oportunidad de reventa o sin contrato. Los ya enviados
-              no se pueden volver a seleccionar.
+              Clientes con oportunidad de reventa o sin contrato. Los ya
+              enviados no se pueden volver a seleccionar.
             </p>
           </div>
           {datos?.carga && (
@@ -327,7 +327,9 @@ export default function EnviosVendedores({
                         aria-label={`Seleccionar ${cliente.identificacion}`}
                       />
                     </td>
-                    <td className="py-2 font-semibold">{cliente.identificacion}</td>
+                    <td className="py-2 font-semibold">
+                      {cliente.identificacion}
+                    </td>
                     <td className="py-2">{cliente.nombreCliente}</td>
                     <td className="py-2">{etiquetaMotivos(cliente.motivos)}</td>
                     <td className="py-2">{cliente.categoria || "—"}</td>
@@ -344,7 +346,13 @@ export default function EnviosVendedores({
                         </span>
                       )}
                     </td>
-                    <td className="py-2">{cliente.enviado ? (cliente.contratoNuevo ? `Sí: ${cliente.contratoNuevo}` : "No encontrado") : "—"}</td>
+                    <td className="py-2">
+                      {cliente.enviado
+                        ? cliente.contratoNuevo
+                          ? `Sí: ${cliente.contratoNuevo}`
+                          : "No encontrado"
+                        : "—"}
+                    </td>
                     <td className="py-2 text-xs text-gray-600">
                       {cliente.enviado ? (
                         <>
@@ -366,7 +374,23 @@ export default function EnviosVendedores({
         </div>
 
         <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-3 text-sm">
-          <button type="button" className="rounded-md border border-gray-300 px-3 py-1" onClick={() => setSeleccion((actual) => new Set([...actual, ...filtrados.filter((cliente) => !cliente.enviado).map((cliente) => cliente.clave)]))}>Seleccionar todos los pendientes filtrados</button>
+          <button
+            type="button"
+            className="rounded-md border border-gray-300 px-3 py-1"
+            onClick={() =>
+              setSeleccion(
+                (actual) =>
+                  new Set([
+                    ...actual,
+                    ...filtrados
+                      .filter((cliente) => !cliente.enviado)
+                      .map((cliente) => cliente.clave),
+                  ]),
+              )
+            }
+          >
+            Seleccionar todos los pendientes filtrados
+          </button>
           <button
             type="button"
             disabled={paginaActual <= 1}
@@ -435,12 +459,23 @@ export default function EnviosVendedores({
                 {(datos?.registros ?? []).slice(0, 10).map((registro) => (
                   <tr key={registro.id} className="border-b border-gray-100">
                     <td className="py-2 font-semibold">
-                      {registro.ticketId ? <Link className="text-primary underline" href={`/tickets?ticketId=${registro.ticketId}`}>{registro.ticketCodigo ?? "Abrir"}</Link> : registro.ticketCodigo ?? "—"}
+                      {registro.ticketId ? (
+                        <Link
+                          className="text-primary underline"
+                          href={`/tickets?ticketId=${registro.ticketId}`}
+                        >
+                          {registro.ticketCodigo ?? "Abrir"}
+                        </Link>
+                      ) : (
+                        (registro.ticketCodigo ?? "—")
+                      )}
                     </td>
                     <td className="py-2">{registro.vendedorNombre ?? "—"}</td>
                     <td className="py-2">{fechaCorta(registro.fecha)}</td>
                     <td className="py-2 text-right">{registro.cantidad}</td>
-                    <td className="py-2 text-right">{registro.contratosNuevos}</td>
+                    <td className="py-2 text-right">
+                      {registro.contratosNuevos}
+                    </td>
                   </tr>
                 ))}
               </tbody>

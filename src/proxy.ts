@@ -53,9 +53,7 @@ export async function proxy(request: NextRequest) {
             { error: "La sesión expiró por inactividad" },
             { status: 401 },
           )
-        : NextResponse.redirect(
-            loginUrl("inactividad"),
-          );
+        : NextResponse.redirect(loginUrl("inactividad"));
       response.cookies.delete("session_token");
       response.cookies.delete("last_activity");
       return response;
@@ -73,29 +71,35 @@ export async function proxy(request: NextRequest) {
     }
     const rol = payload.rol;
     const permisos = Array.isArray(payload.permisos)
-      ? payload.permisos.filter((permission): permission is string =>
-          typeof permission === "string",
+      ? payload.permisos.filter(
+          (permission): permission is string => typeof permission === "string",
         )
       : [];
     const forwardedFor = request.headers.get("x-forwarded-for");
     const ip = forwardedFor ? forwardedFor.split(",")[0] : "127.0.0.1";
     const localPort = process.env.PORT || "3000";
-    const verifyOrigin = process.env.NODE_ENV === "development" && /^\d{1,5}$/.test(localPort)
-      ? `http://127.0.0.1:${localPort}`
-      : request.url;
-    const verifyRes = await fetch(new URL("/api/auth/verify-session", verifyOrigin), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, ip }),
-      cache: "no-store",
-    });
+    const verifyOrigin =
+      process.env.NODE_ENV === "development" && /^\d{1,5}$/.test(localPort)
+        ? `http://127.0.0.1:${localPort}`
+        : request.url;
+    const verifyRes = await fetch(
+      new URL("/api/auth/verify-session", verifyOrigin),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, ip }),
+        cache: "no-store",
+      },
+    );
     if (!verifyRes.ok) {
       return isApiRequest
         ? NextResponse.json(
             { error: "No se pudo verificar la sesión" },
             { status: 503 },
           )
-        : NextResponse.redirect(new URL("/login?error=verificacion", request.url));
+        : NextResponse.redirect(
+            new URL("/login?error=verificacion", request.url),
+          );
     }
     const verifyData = await verifyRes.json();
     if (!verifyData.valid) {
@@ -117,9 +121,16 @@ export async function proxy(request: NextRequest) {
 
           if (
             permisoRequerido === "super_admin_only" ||
-            !permisos.includes(permisoRequerido)
+            !(
+              (pathname.startsWith("/comercial/billetes") &&
+                (rol === "vendedor" ||
+                  permisos.some((p) => p.startsWith("billetes:")))) ||
+              permisos.includes(permisoRequerido)
+            )
           ) {
-            response = NextResponse.redirect(new URL("/sin-acceso", request.url));
+            response = NextResponse.redirect(
+              new URL("/sin-acceso", request.url),
+            );
           }
           break;
         }
@@ -127,7 +138,14 @@ export async function proxy(request: NextRequest) {
     }
     if (isApiRequest && rol !== "super_admin") {
       const required = await apiActionPermissions(request);
-      if (required.length && !required.some(permission => can({ rol, permisos }, permission))) return NextResponse.json({ error: "No tienes permiso para realizar esta acción" }, { status: 403 });
+      if (
+        required.length &&
+        !required.some((permission) => can({ rol, permisos }, permission))
+      )
+        return NextResponse.json(
+          { error: "No tienes permiso para realizar esta acción" },
+          { status: 403 },
+        );
     }
     response.cookies.set("last_activity", ahora.toString(), {
       path: "/",

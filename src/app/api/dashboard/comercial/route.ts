@@ -4,8 +4,6 @@ import prisma from "@/lib/prisma";
 import { jwtVerify } from "jose";
 import { cookies } from "next/headers";
 
-
-
 export async function GET(request: Request) {
   try {
     const cookieStore = await cookies();
@@ -50,7 +48,7 @@ export async function GET(request: Request) {
     if (cantonId) whereGlobalInst.parroquia = { cantonId: parseInt(cantonId) };
 
     const whereVentas: any = { fechaVenta: { gte: start, lte: end } };
-    const whereVisitas: any = { createdAt: { gte: start, lte: end } }; 
+    const whereVisitas: any = { createdAt: { gte: start, lte: end } };
     const whereAsignaciones: any = {}; // Para calcular la cobertura
     const whereTickets: any = { createdAt: { gte: start, lte: end } };
     const wherePedidos: any = { fechaPedido: { gte: start, lte: end } };
@@ -181,22 +179,33 @@ export async function GET(request: Request) {
       metaComercial > 0 ? (ventasRegistradas / metaComercial) * 100 : 0;
 
     // 4. GESTIÓN DE CAMPO Y EMBUDO
-    const instAsignadas = institucionesTotales.filter((i) => i.vendedorId).length;
+    const instAsignadas = institucionesTotales.filter(
+      (i) => i.vendedorId,
+    ).length;
     const instVisitadasSet = new Set(visitas.map((v) => v.institucionId));
     const instVisitadas = instVisitadasSet.size;
-    const coberturaTerritorial = instAsignadas > 0 ? (instVisitadas / instAsignadas) * 100 : 0;
+    const coberturaTerritorial =
+      instAsignadas > 0 ? (instVisitadas / instAsignadas) * 100 : 0;
     const visitasLibres = visitas.filter((v) => v.esVisitaLibre).length;
     const visitasVencidas = visitasAgendaRaw.filter((v) => {
-      const isPendiente = ["Pendiente", "No Visitada", "No visitada"].includes(v.estadoGestion);
-      const fecha = v.fechaProximoContacto ? new Date(v.fechaProximoContacto) : new Date(v.fechaProgramada);
+      const isPendiente = ["Pendiente", "No Visitada", "No visitada"].includes(
+        v.estadoGestion,
+      );
+      const fecha = v.fechaProximoContacto
+        ? new Date(v.fechaProximoContacto)
+        : new Date(v.fechaProgramada);
       return isPendiente && fecha < hoy;
     }).length;
 
     const visitasRealizadas = visitas.length;
     const pedidosCerrados = pedidos.filter((p) => p.estado !== "Borrador");
-    const prospectosContactados = pedidosCerrados.reduce((sum, ped) => sum + (ped.clientesContactados || 0), 0);
+    const prospectosContactados = pedidosCerrados.reduce(
+      (sum, ped) => sum + (ped.clientesContactados || 0),
+      0,
+    );
     const cierres = ventas.length;
-    const tasaConversion = prospectosContactados > 0 ? (cierres / prospectosContactados) * 100 : 0;
+    const tasaConversion =
+      prospectosContactados > 0 ? (cierres / prospectosContactados) * 100 : 0;
 
     // 5. COMPROMISOS Y FORMALIZACIÓN
     const pedidosBorrador = pedidos.filter(
@@ -336,7 +345,7 @@ export async function GET(request: Request) {
         prospectosContactados,
       },
       formalizacion: {
-        contratosPendientesEnvio: ventas.length - pedidos.length, 
+        contratosPendientesEnvio: ventas.length - pedidos.length,
         pendientesAuditoria: ventas.filter(
           (v) => v.estadoTicket === "Pendiente Facturación",
         ).length,

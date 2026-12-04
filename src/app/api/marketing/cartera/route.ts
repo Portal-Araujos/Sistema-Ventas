@@ -36,7 +36,8 @@ function categoriasPorGrupoVacio(): Record<GrupoSemaforoId, string[]> {
 export async function GET(request: Request) {
   const session = await getApiSession();
   if (!session) return unauthorizedResponse();
-  if (!hasPermission(session, "marketing:administrar")) return forbiddenResponse();
+  if (!hasPermission(session, "marketing:administrar"))
+    return forbiddenResponse();
 
   try {
     const params = new URL(request.url).searchParams;
@@ -118,6 +119,9 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     console.error("Error consultando semaforización de Marketing:", error);
-    return NextResponse.json({ error: "No se pudo cargar la cartera" }, { status: 500 });
+    return NextResponse.json(
+      { error: "No se pudo cargar la cartera" },
+      { status: 500 },
+    );
   }
 }

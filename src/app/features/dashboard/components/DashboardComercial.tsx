@@ -1,13 +1,30 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useRouter } from "next/navigation"; 
-import {DollarSign,ShieldCheck, Clock,Target,TrendingUp,Activity,FilterX,Building2, Users,MapPin,
-  CalendarX,Filter,FileWarning,Ticket,PackageOpen,Truck,UserX,} from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  DollarSign,
+  ShieldCheck,
+  Clock,
+  Target,
+  TrendingUp,
+  Activity,
+  FilterX,
+  Building2,
+  Users,
+  MapPin,
+  CalendarX,
+  Filter,
+  FileWarning,
+  Ticket,
+  PackageOpen,
+  Truck,
+  UserX,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 export function DashboardComercial() {
-  const router = useRouter(); 
+  const router = useRouter();
   const hoyStr = new Date().toISOString().split("T")[0];
   const mesPasado = new Date();
   mesPasado.setDate(1);
@@ -86,10 +103,10 @@ export function DashboardComercial() {
     if (filtros.fechaHasta) params.append("fechaFin", filtros.fechaHasta);
     // 2. Heredamos el vendedor (si el Super Admin seleccionó uno)
     if (filtros.vendedorId) params.append("vendedorId", filtros.vendedorId);
-    
+
     // 3. Agregamos parámetros extra (como ?tab=vencidas o ?tarjeta=Aprobadas)
     Object.entries(extras).forEach(([key, value]) => params.append(key, value));
-    
+
     router.push(`${rutaBase}?${params.toString()}`);
   };
   const cantonesDisponibles =
@@ -477,7 +494,7 @@ export function DashboardComercial() {
               </div>
             </div>
 
-           <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex flex-col items-center justify-center text-center">
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex flex-col items-center justify-center text-center">
               <h3 className="text-xs font-black text-gray-800 uppercase mb-2 w-full text-left">
                 Tasa de Conversión
               </h3>
@@ -488,8 +505,8 @@ export function DashboardComercial() {
                 {data.campo?.tasaConversion}%
               </p>
               <p className="text-[11px] text-gray-500 font-medium">
-                {data.campo?.cierres} cierres de {data.campo?.prospectosContactados || 0}{" "}
-                clientes visitados
+                {data.campo?.cierres} cierres de{" "}
+                {data.campo?.prospectosContactados || 0} clientes visitados
               </p>
             </div>
 
@@ -537,13 +554,21 @@ export function DashboardComercial() {
                   <thead className="text-gray-500 uppercase sticky top-0 z-10 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
                     <tr>
                       <th className="p-3 font-bold bg-gray-50">Vendedor</th>
-                      <th className="p-3 font-bold text-right bg-gray-50">Venta Val.</th>
-                      <th className="p-3 font-bold text-center bg-gray-50">% Cumpl.</th>
-                      <th className="p-3 font-bold text-center bg-gray-50">Visitas</th>
-                      <th className="p-3 font-bold text-center bg-gray-50">Nuevas (%)</th>
+                      <th className="p-3 font-bold text-right bg-gray-50">
+                        Venta Val.
+                      </th>
+                      <th className="p-3 font-bold text-center bg-gray-50">
+                        % Cumpl.
+                      </th>
+                      <th className="p-3 font-bold text-center bg-gray-50">
+                        Visitas
+                      </th>
+                      <th className="p-3 font-bold text-center bg-gray-50">
+                        Nuevas (%)
+                      </th>
                     </tr>
                   </thead>
-                  
+
                   <tbody className="divide-y divide-gray-100">
                     {data.ranking?.length === 0 ? (
                       <tr>

@@ -84,10 +84,19 @@ export default function HistorialAuditoria() {
       });
       let cuerpo = await respuesta.json();
       if (respuesta.status === 409 && cuerpo.requiereConfirmacion) {
-        if (!window.confirm(`Las carteras incluyen ${cuerpo.gestiones} gestion(es) realizadas. ?Desea continuar?`)) return;
+        if (
+          !window.confirm(
+            `Las carteras incluyen ${cuerpo.gestiones} gestion(es) realizadas. ?Desea continuar?`,
+          )
+        )
+          return;
         respuesta = await fetch("/api/marketing/mantenimiento", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ meses: numeroMeses, confirmarGestiones: true }),
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            meses: numeroMeses,
+            confirmarGestiones: true,
+          }),
         });
         cuerpo = await respuesta.json();
       }
@@ -104,7 +113,11 @@ export default function HistorialAuditoria() {
     }
   };
 
-  const eliminarCarga = async (id: string, nombre: string, registros: number) => {
+  const eliminarCarga = async (
+    id: string,
+    nombre: string,
+    registros: number,
+  ) => {
     if (
       !window.confirm(
         `¿Eliminar la carga "${nombre}" y sus ${registros} registros? Esta acción no se puede deshacer.`,
@@ -114,11 +127,21 @@ export default function HistorialAuditoria() {
     setEliminandoId(id);
     setError("");
     try {
-      let respuesta = await fetch(`/api/marketing/cargas/${id}`, { method: "DELETE" });
+      let respuesta = await fetch(`/api/marketing/cargas/${id}`, {
+        method: "DELETE",
+      });
       let cuerpo = await respuesta.json().catch(() => ({}));
       if (respuesta.status === 409 && cuerpo.requiereConfirmacion) {
-        if (!window.confirm(`Esta cartera cuenta con ${cuerpo.gestiones} gestion(es) realizadas. ?Desea eliminarla?`)) return;
-        respuesta = await fetch(`/api/marketing/cargas/${id}?confirmarGestiones=true`, { method: "DELETE" });
+        if (
+          !window.confirm(
+            `Esta cartera cuenta con ${cuerpo.gestiones} gestion(es) realizadas. ?Desea eliminarla?`,
+          )
+        )
+          return;
+        respuesta = await fetch(
+          `/api/marketing/cargas/${id}?confirmarGestiones=true`,
+          { method: "DELETE" },
+        );
         cuerpo = await respuesta.json().catch(() => ({}));
       }
       if (!respuesta.ok) throw new Error(cuerpo.error ?? "Error al eliminar");
@@ -135,7 +158,9 @@ export default function HistorialAuditoria() {
       <div className="rounded-xl border border-gray-200 bg-white">
         <div className="flex flex-col gap-3 border-b border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-bold text-gray-800">Carteras registradas</p>
+            <p className="text-sm font-bold text-gray-800">
+              Carteras registradas
+            </p>
             <p className="text-xs text-gray-500">
               Archivos cargados y limpiezas realizadas.
             </p>
@@ -213,7 +238,11 @@ export default function HistorialAuditoria() {
                         title="Eliminar carga"
                         disabled={eliminandoId === carga.id}
                         onClick={() =>
-                          eliminarCarga(carga.id, carga.nombreArchivo, carga.clientes)
+                          eliminarCarga(
+                            carga.id,
+                            carga.nombreArchivo,
+                            carga.clientes,
+                          )
                         }
                         className="text-red-600 hover:text-red-800 disabled:opacity-40"
                       >
@@ -225,7 +254,10 @@ export default function HistorialAuditoria() {
               ))}
               {!datos?.cargas.length && (
                 <tr>
-                  <td colSpan={10} className="p-6 text-center text-sm text-gray-500">
+                  <td
+                    colSpan={10}
+                    className="p-6 text-center text-sm text-gray-500"
+                  >
                     No hay cargas registradas.
                   </td>
                 </tr>
@@ -265,7 +297,9 @@ export default function HistorialAuditoria() {
                     <strong className="text-gray-800">
                       {ETIQUETAS_ACCION[auditoria.accion] ?? auditoria.accion}
                     </strong>
-                    {auditoria.nombreArchivo ? ` · ${auditoria.nombreArchivo}` : ""}
+                    {auditoria.nombreArchivo
+                      ? ` · ${auditoria.nombreArchivo}`
+                      : ""}
                     {resumen}
                     {auditoria.usuario ? ` · ${auditoria.usuario}` : ""}
                   </span>

@@ -89,7 +89,7 @@ const MENU_OPCIONES = [
 ];
 
 export default function ConfiguracionPage() {
-  const [activeTab, setActiveTab] = useState("bodegas"); 
+  const [activeTab, setActiveTab] = useState("bodegas");
   const [catalogos, setCatalogos] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [bodegasForm, setBodegasForm] = useState({

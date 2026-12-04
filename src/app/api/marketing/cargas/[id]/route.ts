@@ -13,7 +13,8 @@ export async function DELETE(
 ) {
   const session = await getApiSession();
   if (!session) return unauthorizedResponse();
-  if (!hasPermission(session, "marketing:mantenimiento")) return forbiddenResponse();
+  if (!hasPermission(session, "marketing:mantenimiento"))
+    return forbiddenResponse();
 
   try {
     const { id } = await params;
@@ -28,13 +29,29 @@ export async function DELETE(
       },
     });
     if (!carga) {
-      return NextResponse.json({ error: "Carga no encontrada" }, { status: 404 });
+      return NextResponse.json(
+        { error: "Carga no encontrada" },
+        { status: 404 },
+      );
     }
     const gestiones = await prisma.marketingAuditoria.count({
-      where: { cargaId: id, accion: { notIn: ["CARGA_SUBIDA", "CARGA_ELIMINADA"] } },
+      where: {
+        cargaId: id,
+        accion: { notIn: ["CARGA_SUBIDA", "CARGA_ELIMINADA"] },
+      },
     });
-    if (gestiones > 0 && new URL(request.url).searchParams.get("confirmarGestiones") !== "true") {
-      return NextResponse.json({ error: "Esta cartera cuenta con gestiones realizadas.", requiereConfirmacion: true, gestiones }, { status: 409 });
+    if (
+      gestiones > 0 &&
+      new URL(request.url).searchParams.get("confirmarGestiones") !== "true"
+    ) {
+      return NextResponse.json(
+        {
+          error: "Esta cartera cuenta con gestiones realizadas.",
+          requiereConfirmacion: true,
+          gestiones,
+        },
+        { status: 409 },
+      );
     }
 
     await prisma.$transaction(async (tx) => {
@@ -52,8 +69,16 @@ export async function DELETE(
       });
       await tx.marketingCarga.delete({ where: { id: carga.id } });
       if (carga.activo) {
-        const anterior = await tx.marketingCarga.findFirst({ where: { empresaId: carga.empresaId }, orderBy: { createdAt: "desc" }, select: { id: true } });
-        if (anterior) await tx.marketingCarga.update({ where: { id: anterior.id }, data: { activo: true } });
+        const anterior = await tx.marketingCarga.findFirst({
+          where: { empresaId: carga.empresaId },
+          orderBy: { createdAt: "desc" },
+          select: { id: true },
+        });
+        if (anterior)
+          await tx.marketingCarga.update({
+            where: { id: anterior.id },
+            data: { activo: true },
+          });
       }
     });
 

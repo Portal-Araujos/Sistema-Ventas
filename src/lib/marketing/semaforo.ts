@@ -5,11 +5,7 @@ export const GRUPOS_SEMAFORO = [
   {
     id: "mediaciones",
     etiqueta: "Mediaciones",
-    categorias: [
-      "MEDIACION",
-      "MEDIACION BANCO",
-      "MEDIACION REFINANCIAMIENTO",
-    ],
+    categorias: ["MEDIACION", "MEDIACION BANCO", "MEDIACION REFINANCIAMIENTO"],
   },
   {
     id: "cobro-particular",
@@ -37,12 +33,7 @@ export type TabSemaforo =
   | "envios"
   | GrupoSemaforoId;
 export type EstadoSemaforo =
-  | "VERDE"
-  | "AMARILLO"
-  | "NARANJA"
-  | "ROJO"
-  | "REVISION"
-  | "SIN_CONTRATO";
+  "VERDE" | "AMARILLO" | "NARANJA" | "ROJO" | "REVISION" | "SIN_CONTRATO";
 
 export const COLUMNAS_SEMAFORO = [
   "Identificación",
@@ -69,28 +60,29 @@ export const COLUMNAS_SEMAFORO = [
 
 export type ColumnaSemaforo = (typeof COLUMNAS_SEMAFORO)[number];
 
-export const CAMPO_POR_COLUMNA: Record<ColumnaSemaforo, keyof ClienteCartera> = {
-  "Identificación": "identificacion",
-  "Nombre Cliente": "nombreCliente",
-  "Núm. Documento": "numDocumento",
-  "Fecha Emisión": "fechaEmision",
-  "Fecha Vence": "fechaVence",
-  "$ Total": "total",
-  "# Ctas": "ctas",
-  "$ Abonado": "abonado",
-  "# Cob": "cob",
-  "$ Saldo": "saldo",
-  "# Ven": "ven",
-  Días: "dias",
-  Móvil: "movil",
-  Vendedor: "vendedor",
-  "$ Cuota": "cuota",
-  "Saldo Fecha": "saldoFecha",
-  Categoría: "categoriaOrigen",
-  Ciudad: "ciudad",
-  Provincia: "provincia",
-  Dirección: "direccion",
-};
+export const CAMPO_POR_COLUMNA: Record<ColumnaSemaforo, keyof ClienteCartera> =
+  {
+    Identificación: "identificacion",
+    "Nombre Cliente": "nombreCliente",
+    "Núm. Documento": "numDocumento",
+    "Fecha Emisión": "fechaEmision",
+    "Fecha Vence": "fechaVence",
+    "$ Total": "total",
+    "# Ctas": "ctas",
+    "$ Abonado": "abonado",
+    "# Cob": "cob",
+    "$ Saldo": "saldo",
+    "# Ven": "ven",
+    Días: "dias",
+    Móvil: "movil",
+    Vendedor: "vendedor",
+    "$ Cuota": "cuota",
+    "Saldo Fecha": "saldoFecha",
+    Categoría: "categoriaOrigen",
+    Ciudad: "ciudad",
+    Provincia: "provincia",
+    Dirección: "direccion",
+  };
 
 export const COLUMNAS_ORDENABLES_SEMAFORO = [
   "Nombre Cliente",
@@ -253,8 +245,7 @@ function numero(valor: unknown): number | null {
   let normal = texto;
 
   if (puntos > 0 && comas > 0) {
-    const decimal =
-      texto.lastIndexOf(",") > texto.lastIndexOf(".") ? "," : ".";
+    const decimal = texto.lastIndexOf(",") > texto.lastIndexOf(".") ? "," : ".";
     const miles = decimal === "," ? "." : ",";
     normal = texto.split(miles).join("").replace(decimal, ".");
   } else if (comas === 1) {
@@ -284,7 +275,10 @@ function entero(valor: unknown): number | null {
     : null;
 }
 
-function porcentajePagado(parte: number | null, total: number | null): number | null {
+function porcentajePagado(
+  parte: number | null,
+  total: number | null,
+): number | null {
   if (parte === null || total === null || total <= 0) return null;
   return parte / total;
 }
@@ -336,7 +330,12 @@ export function analizarCartera(
   filas: ClienteCartera[],
   ahora = new Date(),
 ): AnalisisCartera {
-  const fechaLocal = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guayaquil", year: "numeric", month: "2-digit", day: "2-digit" }).format(ahora);
+  const fechaLocal = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Guayaquil",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(ahora);
   const fechaCorte = new Date(`${fechaLocal}T00:00:00Z`);
   const fechaCorteMs = fechaCorte.getTime();
   const anioMinimo = carga.anioMinimoSinContrato ?? null;
@@ -379,7 +378,11 @@ export function analizarCartera(
   for (const fila of filas) {
     const grupo = grupoDeCategoria(fila.categoriaOrigen);
     if (!grupo) {
-      if (fila.identificacion.trim()) bloquear(claveIdentificacion(fila.identificacion), "categoría no reconocida");
+      if (fila.identificacion.trim())
+        bloquear(
+          claveIdentificacion(fila.identificacion),
+          "categoría no reconocida",
+        );
       continue;
     }
 
@@ -428,7 +431,11 @@ export function analizarCartera(
       coincidenMontos !== coincidenCuotas;
 
     if (pagado && !inconsistente) {
-      if (anioMinimo !== null && vence && vence.getUTCFullYear() >= anioMinimo) {
+      if (
+        anioMinimo !== null &&
+        vence &&
+        vence.getUTCFullYear() >= anioMinimo
+      ) {
         contratoFinalizado.get(grupo)!.add(idKey);
         contratoFinalizadoGeneral.add(idKey);
       }
@@ -452,7 +459,9 @@ export function analizarCartera(
       if (pagoMontos === null) {
         motivo = "No se pudo calcular el porcentaje pagado";
       } else {
-        const diasVencidos = Math.floor((fechaCorteMs - vence.getTime()) / 86_400_000);
+        const diasVencidos = Math.floor(
+          (fechaCorteMs - vence.getTime()) / 86_400_000,
+        );
         if (vence.getUTCFullYear() < fechaCorte.getUTCFullYear()) {
           estado = "ROJO";
         } else if (diasVencidos > 30) {
@@ -494,7 +503,8 @@ export function analizarCartera(
     const conjunto = new Set<string>();
     for (const [idKey, estado] of estadoCliente.get(grupo.id)!) {
       if (
-        !estado.bloqueado && !bloqueosGlobales.has(idKey) &&
+        !estado.bloqueado &&
+        !bloqueosGlobales.has(idKey) &&
         (anioMinimo === null || contratoFinalizado.get(grupo.id)!.has(idKey))
       ) {
         conjunto.add(idKey);
@@ -505,15 +515,20 @@ export function analizarCartera(
   }
 
   for (const documento of documentos) {
-    const motivos = bloqueosGlobales.get(claveIdentificacion(documento.identificacion));
+    const motivos = bloqueosGlobales.get(
+      claveIdentificacion(documento.identificacion),
+    );
     if (motivos) documento.motivoBloqueoReventa = [...motivos].join(", ");
     documento.esReventa =
-      reventa.get(documento.grupo)?.has(claveIdentificacion(documento.identificacion)) ??
-      false;
+      reventa
+        .get(documento.grupo)
+        ?.has(claveIdentificacion(documento.identificacion)) ?? false;
   }
 
   const conDocumentoActivo = new Set(
-    documentos.map((documento) => claveIdentificacion(documento.identificacion)),
+    documentos.map((documento) =>
+      claveIdentificacion(documento.identificacion),
+    ),
   );
   const ultimoPagado = new Map<
     string,
@@ -524,7 +539,10 @@ export function analizarCartera(
     const idKey = claveIdentificacion(pagado.identificacion);
     if (conDocumentoActivo.has(idKey)) continue;
     const vence = parsearFechaVence(pagado.fechaVence);
-    if (anioMinimo !== null && (!vence || vence.getUTCFullYear() < anioMinimo)) {
+    if (
+      anioMinimo !== null &&
+      (!vence || vence.getUTCFullYear() < anioMinimo)
+    ) {
       continue;
     }
     const ms = vence?.getTime() ?? Number.NEGATIVE_INFINITY;
@@ -548,7 +566,12 @@ export function analizarCartera(
         reventa
           .get(documento.grupo)
           ?.has(claveIdentificacion(documento.identificacion)) ?? false,
-      motivoBloqueoReventa: [...(bloqueosGlobales.get(claveIdentificacion(documento.identificacion)) ?? [])].join(", ") || undefined,
+      motivoBloqueoReventa:
+        [
+          ...(bloqueosGlobales.get(
+            claveIdentificacion(documento.identificacion),
+          ) ?? []),
+        ].join(", ") || undefined,
       inconsistente: false,
     }),
   );
@@ -730,7 +753,10 @@ function numeroParaOrden(valor: string): number | null {
   const texto = valor.trim();
   if (!texto) return null;
   const numero = Number(
-    texto.replace(/[^\d.,-]/g, "").replace(/\./g, "").replace(",", "."),
+    texto
+      .replace(/[^\d.,-]/g, "")
+      .replace(/\./g, "")
+      .replace(",", "."),
   );
   return Number.isFinite(numero) ? numero : null;
 }

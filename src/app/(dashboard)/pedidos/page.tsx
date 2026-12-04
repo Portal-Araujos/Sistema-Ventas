@@ -1,11 +1,30 @@
 "use client";
 
-import { Allowed, usePermissions } from "@/components/shared/PermissionsProvider";
+import {
+  Allowed,
+  usePermissions,
+} from "@/components/shared/PermissionsProvider";
 
 import React, { useState, useEffect, Suspense } from "react";
 import {
-  ShoppingBag,Edit,Send,PlusCircle,Trash2, CheckCircle2,AlertCircle,Search,X ,
-  Eye,PackageCheck, Calendar,ClipboardCheck,LockOpen, Printer, ChevronLeft,ChevronRight} from "lucide-react";
+  ShoppingBag,
+  Edit,
+  Send,
+  PlusCircle,
+  Trash2,
+  CheckCircle2,
+  AlertCircle,
+  Search,
+  X,
+  Eye,
+  PackageCheck,
+  Calendar,
+  ClipboardCheck,
+  LockOpen,
+  Printer,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -69,7 +88,7 @@ function PedidosPageContent() {
   const [modalEnviarOpen, setModalEnviarOpen] = useState(false);
   const [grupoAEnviar, setGrupoAEnviar] = useState<any>(null);
   const [clientesContactados, setClientesContactados] = useState("");
-  
+
   const [saving, setSaving] = useState(false);
   const [globalFechaRequerida, setGlobalFechaRequerida] = useState("");
   const [contratoData, setContratoData] = useState<any>({});
@@ -92,7 +111,6 @@ function PedidosPageContent() {
       const data = await resInst.json();
       setInstitucionesList(Array.isArray(data) ? data : data.data || []);
       setCatalogos(await resCat.json());
-
     } catch (e) {
       console.error(e);
     }
@@ -229,7 +247,10 @@ function PedidosPageContent() {
 
   const handleEnviarOperaciones = (pedido: any) => {
     if (!pedido.fechaRequerida) {
-      showToast("error", "Debes asignar la Fecha de Entrega Global antes de enviarlo a Operaciones.");
+      showToast(
+        "error",
+        "Debes asignar la Fecha de Entrega Global antes de enviarlo a Operaciones.",
+      );
       return;
     }
     setGrupoAEnviar(pedido);
@@ -240,9 +261,12 @@ function PedidosPageContent() {
   const confirmarEnvioOperaciones = async () => {
     const numContactados = parseInt(clientesContactados);
     if (isNaN(numContactados) || numContactados <= 0) {
-      return showToast("error", "Por favor, ingresa un número válido de clientes contactados.");
+      return showToast(
+        "error",
+        "Por favor, ingresa un número válido de clientes contactados.",
+      );
     }
-    
+
     setSaving(true);
     const fechaLimpia = grupoAEnviar.fechaRequerida.split("T")[0];
     try {
@@ -270,31 +294,45 @@ function PedidosPageContent() {
   };
 
   const handleGuardarContrato = async () => {
-    const estadoSel = catalogos?.estadosCliente?.find((e: any) => e.id.toString() === contratoData.estadoClienteId?.toString());
-    const esEntregado = estadoSel?.nombre?.toLowerCase().includes('entregado');
+    const estadoSel = catalogos?.estadosCliente?.find(
+      (e: any) => e.id.toString() === contratoData.estadoClienteId?.toString(),
+    );
+    const esEntregado = estadoSel?.nombre?.toLowerCase().includes("entregado");
 
     let fechaFinalParaBackend = globalFechaRequerida;
 
     // Si es entrega inmediata y no puso fecha, el sistema le asigna la fecha de hoy automáticamente
     if (esEntregado && !globalFechaRequerida) {
-       fechaFinalParaBackend = new Date().toISOString().split('T')[0];
+      fechaFinalParaBackend = new Date().toISOString().split("T")[0];
     } else if (!globalFechaRequerida) {
-       showToast('error', 'Falta la Fecha de Entrega Global de la escuela (Arriba).'); 
-       return; 
+      showToast(
+        "error",
+        "Falta la Fecha de Entrega Global de la escuela (Arriba).",
+      );
+      return;
     }
 
-    if (!contratoData.numContrato) { showToast('error', 'Ingresa el Número de Contrato.'); return; }
-    if (!contratoData.prendas || contratoData.prendas.length === 0) { showToast('error', 'No puedes guardar un contrato vacío. Agrega prendas.'); return; }
+    if (!contratoData.numContrato) {
+      showToast("error", "Ingresa el Número de Contrato.");
+      return;
+    }
+    if (!contratoData.prendas || contratoData.prendas.length === 0) {
+      showToast(
+        "error",
+        "No puedes guardar un contrato vacío. Agrega prendas.",
+      );
+      return;
+    }
 
     setSaving(true);
     try {
       const payload: any = {
-        modo: 'individual',
-        id: pedidoEditSelId !== 'NUEVO' ? pedidoEditSelId : undefined,
+        modo: "individual",
+        id: pedidoEditSelId !== "NUEVO" ? pedidoEditSelId : undefined,
         institucionId: grupoEdit.institucionId || grupoEdit.id,
-        fechaRequerida: fechaFinalParaBackend, 
+        fechaRequerida: fechaFinalParaBackend,
         ...contratoData,
-        detalles: contratoData.prendas 
+        detalles: contratoData.prendas,
       };
 
       const res = await fetch("/api/pedidos", {
@@ -492,7 +530,9 @@ function PedidosPageContent() {
       g.institucionNombre?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       g.codigoPedido?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       g.pedidosAsociados?.some((pedido: any) =>
-        String(pedido.numContrato || "").toLowerCase().includes(searchTerm.toLowerCase()),
+        String(pedido.numContrato || "")
+          .toLowerCase()
+          .includes(searchTerm.toLowerCase()),
       ),
   );
   const totalPages = Math.max(
@@ -598,10 +638,16 @@ function PedidosPageContent() {
                   <th className="p-3.5 text-center bg-gray-100">Contratos</th>
                   <th className="p-3.5 text-center bg-gray-100">Paquetes</th>
                   <th className="p-3.5 text-center bg-gray-100">Prendas</th>
-                  <th className="p-3.5 text-center bg-gray-100">Estado y Resumen</th>
-                  {tabActiva === "Operaciones" && <th className="p-3.5 text-center bg-gray-100">Cambios</th>}
+                  <th className="p-3.5 text-center bg-gray-100">
+                    Estado y Resumen
+                  </th>
+                  {tabActiva === "Operaciones" && (
+                    <th className="p-3.5 text-center bg-gray-100">Cambios</th>
+                  )}
                   <th className="p-3.5 bg-gray-100">Última Actualización</th>
-                  <th className="p-3.5 text-center bg-gray-100">Entrega Pautada</th>
+                  <th className="p-3.5 text-center bg-gray-100">
+                    Entrega Pautada
+                  </th>
                   <th className="p-3.5 text-center bg-gray-100">Acciones</th>
                 </tr>
               </thead>
@@ -617,9 +663,25 @@ function PedidosPageContent() {
                       className="hover:bg-gray-50/80 transition-colors"
                     >
                       <td className="p-3.5 font-mono font-black text-blue-600">
-                        {tabActiva === "Operaciones" && currentUser && item.pedidosAsociados.some((p: any) => p.detalles.some((d: any) => d.ticketsCambio?.some((t: any) => t.estado !== "Cerrado")))
-                          ? <CambiosPedido etiqueta={item.codigoPedido} pedidos={item.pedidosAsociados} institucionId={item.institucionId} currentUser={currentUser} onRefresh={() => cargarDatos(true)} />
-                          : item.codigoPedido}
+                        {tabActiva === "Operaciones" &&
+                        currentUser &&
+                        item.pedidosAsociados.some((p: any) =>
+                          p.detalles.some((d: any) =>
+                            d.ticketsCambio?.some(
+                              (t: any) => t.estado !== "Cerrado",
+                            ),
+                          ),
+                        ) ? (
+                          <CambiosPedido
+                            etiqueta={item.codigoPedido}
+                            pedidos={item.pedidosAsociados}
+                            institucionId={item.institucionId}
+                            currentUser={currentUser}
+                            onRefresh={() => cargarDatos(true)}
+                          />
+                        ) : (
+                          item.codigoPedido
+                        )}
                       </td>
                       <td className="p-3.5">
                         <div className="font-bold text-gray-900 text-sm">
@@ -663,9 +725,18 @@ function PedidosPageContent() {
                         )}
                       </td>
 
-                      {tabActiva === "Operaciones" && <td className="p-3.5 text-center">
-                        {currentUser && <CambiosPedido pedidos={item.pedidosAsociados} institucionId={item.institucionId} currentUser={currentUser} onRefresh={() => cargarDatos(true)} />}
-                      </td>}
+                      {tabActiva === "Operaciones" && (
+                        <td className="p-3.5 text-center">
+                          {currentUser && (
+                            <CambiosPedido
+                              pedidos={item.pedidosAsociados}
+                              institucionId={item.institucionId}
+                              currentUser={currentUser}
+                              onRefresh={() => cargarDatos(true)}
+                            />
+                          )}
+                        </td>
+                      )}
                       <td className="p-3.5 text-gray-500 whitespace-nowrap">
                         {item.updatedAt}
                       </td>
@@ -713,31 +784,35 @@ function PedidosPageContent() {
                       <td className="p-3.5">
                         <div className="flex items-center justify-center gap-1.5">
                           {tabActiva === "Operaciones" && stats.desp > 0 && (
-                            <Allowed permission="pedidos:recibir"><Button
-                              size="icon"
-                              variant="ghost"
-                              title={
-                                stats.desp > stats.rec
-                                  ? "Confirmar Llegada"
-                                  : "Ver Recepciones"
-                              }
-                              className={`h-8 w-8 ${stats.desp > stats.rec ? "text-amber-500 hover:bg-amber-50" : "text-emerald-600 hover:bg-emerald-50"}`}
-                              onClick={() => handleOpenRecepcion(item)}
-                            >
-                              <ClipboardCheck size={15} />
-                            </Button></Allowed>
+                            <Allowed permission="pedidos:recibir">
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                title={
+                                  stats.desp > stats.rec
+                                    ? "Confirmar Llegada"
+                                    : "Ver Recepciones"
+                                }
+                                className={`h-8 w-8 ${stats.desp > stats.rec ? "text-amber-500 hover:bg-amber-50" : "text-emerald-600 hover:bg-emerald-50"}`}
+                                onClick={() => handleOpenRecepcion(item)}
+                              >
+                                <ClipboardCheck size={15} />
+                              </Button>
+                            </Allowed>
                           )}
 
                           {item.estado === "Borrador" && (
-                            <Allowed permission="pedidos:enviar"><Button
-                              size="icon"
-                              variant="ghost"
-                              title="Enviar Todo a Operaciones"
-                              className="h-8 w-8 text-emerald-600 hover:bg-emerald-50"
-                              onClick={() => handleEnviarOperaciones(item)}
-                            >
-                              <Send size={15} />
-                            </Button></Allowed>
+                            <Allowed permission="pedidos:enviar">
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                title="Enviar Todo a Operaciones"
+                                className="h-8 w-8 text-emerald-600 hover:bg-emerald-50"
+                                onClick={() => handleEnviarOperaciones(item)}
+                              >
+                                <Send size={15} />
+                              </Button>
+                            </Allowed>
                           )}
                           <Button
                             size="icon"
@@ -749,26 +824,30 @@ function PedidosPageContent() {
                             <Eye size={15} />
                           </Button>
                           {item.estado === "Borrador" && (
-                            <Allowed permission="pedidos:editar"><Button
-                              size="icon"
-                              variant="ghost"
-                              title="Completar Pedido"
-                              className="h-8 w-8 text-amber-600 hover:bg-amber-50"
-                              onClick={() => handleOpenEdit(item)}
-                            >
-                              <Edit size={15} />
-                            </Button></Allowed>
+                            <Allowed permission="pedidos:editar">
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                title="Completar Pedido"
+                                className="h-8 w-8 text-amber-600 hover:bg-amber-50"
+                                onClick={() => handleOpenEdit(item)}
+                              >
+                                <Edit size={15} />
+                              </Button>
+                            </Allowed>
                           )}
                           {item.estado === "Borrador" && (
-                            <Allowed permission="pedidos:eliminar"><Button
-                              size="icon"
-                              variant="ghost"
-                              title="Eliminar Registro"
-                              className="h-8 w-8 text-red-600 hover:bg-red-50"
-                              onClick={() => handleEliminarPedido(item.id)}
-                            >
-                              <Trash2 size={15} />
-                            </Button></Allowed>
+                            <Allowed permission="pedidos:eliminar">
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                title="Eliminar Registro"
+                                className="h-8 w-8 text-red-600 hover:bg-red-50"
+                                onClick={() => handleEliminarPedido(item.id)}
+                              >
+                                <Trash2 size={15} />
+                              </Button>
+                            </Allowed>
                           )}
                         </div>
                       </td>
@@ -865,7 +944,10 @@ function PedidosPageContent() {
                 Contratos Vinculados:
               </p>
               <div className="relative w-full sm:w-64">
-                <Search size={14} className="absolute left-2.5 top-2.5 text-gray-400" />
+                <Search
+                  size={14}
+                  className="absolute left-2.5 top-2.5 text-gray-400"
+                />
                 <Input
                   className="pl-8 h-9 text-xs bg-white border-gray-300 focus:border-primary focus:ring-1 focus:ring-primary outline-none"
                   placeholder="Buscar por cliente o contrato..."
@@ -876,13 +958,18 @@ function PedidosPageContent() {
             </div>
             <div className="space-y-3">
               {(() => {
-                const pedidosFiltrados = grupoDetalle?.pedidosAsociados?.filter((ped: any) => {
-                  if (!busquedaDetalle) return true;
-                  const term = busquedaDetalle.toLowerCase();
-                  const matchContrato = ped.numContrato?.toLowerCase().includes(term);
-                  const matchCliente = ped.nombreCliente?.toLowerCase().includes(term);
-                  return matchContrato || matchCliente;
-                }) || [];
+                const pedidosFiltrados =
+                  grupoDetalle?.pedidosAsociados?.filter((ped: any) => {
+                    if (!busquedaDetalle) return true;
+                    const term = busquedaDetalle.toLowerCase();
+                    const matchContrato = ped.numContrato
+                      ?.toLowerCase()
+                      .includes(term);
+                    const matchCliente = ped.nombreCliente
+                      ?.toLowerCase()
+                      .includes(term);
+                    return matchContrato || matchCliente;
+                  }) || [];
                 if (pedidosFiltrados.length === 0) {
                   return (
                     <div className="text-center py-6 bg-gray-50 rounded-xl border border-dashed border-gray-200">
@@ -923,7 +1010,7 @@ function PedidosPageContent() {
                           {isExpanded ? "Ocultar Prendas" : "Ver Prendas"}
                         </Button>
                       </div>
-                      
+
                       {isExpanded && (
                         <div className="p-4 border-t border-gray-200 bg-gray-50/30 overflow-x-auto">
                           <table className="w-full text-left text-xs border-collapse min-w-650px">
@@ -984,9 +1071,19 @@ function PedidosPageContent() {
                                         {p.estadoOperacion ||
                                           "Pendiente en revision"}
                                       </Badge>
-                                      {p.ticketsCambio?.filter((t: any) => t.estado !== "Cerrado").map((t: any) => (
-                                        <div key={t.id} className="mt-1 text-[10px] font-bold text-amber-700">Cambio solicitado · {t.codigo} · {t.cantidadCambio} unidad(es)</div>
-                                      ))}
+                                      {p.ticketsCambio
+                                        ?.filter(
+                                          (t: any) => t.estado !== "Cerrado",
+                                        )
+                                        .map((t: any) => (
+                                          <div
+                                            key={t.id}
+                                            className="mt-1 text-[10px] font-bold text-amber-700"
+                                          >
+                                            Cambio solicitado · {t.codigo} ·{" "}
+                                            {t.cantidadCambio} unidad(es)
+                                          </div>
+                                        ))}
                                     </td>
                                   </tr>
                                 ))
@@ -1013,17 +1110,13 @@ function PedidosPageContent() {
         </DialogContent>
       </Dialog>
 
-
-
-
-
-
       <Dialog open={modalRecepcionOpen} onOpenChange={setModalRecepcionOpen}>
         <DialogContent className="sm:max-w-5xl bg-white p-6 rounded-2xl overflow-y-auto max-h-[85vh]">
           <DialogHeader>
             <DialogTitle className="text-xl font-black text-gray-900 border-b pb-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <ClipboardCheck className="text-amber-500" /> Confirmación de Entregas (Vendedor)
+                <ClipboardCheck className="text-amber-500" /> Confirmación de
+                Entregas (Vendedor)
               </div>
               <Badge className="bg-primary text-white text-xs">
                 {grupoRecepcion?.codigoPedido}
@@ -1034,7 +1127,9 @@ function PedidosPageContent() {
           <div className="space-y-4 mt-2">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-amber-50 border border-amber-200 p-3 rounded-xl">
               <p className="text-xs text-amber-800 flex-1">
-                A continuación se muestran las prendas que <strong>Bodega ya despachó</strong>. Revisa físicamente tu paquete y dale "Check" a lo que te haya llegado.
+                A continuación se muestran las prendas que{" "}
+                <strong>Bodega ya despachó</strong>. Revisa físicamente tu
+                paquete y dale "Check" a lo que te haya llegado.
               </p>
               <Button
                 size="sm"
@@ -1052,7 +1147,10 @@ function PedidosPageContent() {
                 Contratos a Recibir:
               </p>
               <div className="relative w-full sm:w-64">
-                <Search size={14} className="absolute left-2.5 top-2.5 text-gray-400" />
+                <Search
+                  size={14}
+                  className="absolute left-2.5 top-2.5 text-gray-400"
+                />
                 <Input
                   className="pl-8 h-9 text-xs bg-white border-gray-300 focus:border-primary focus:ring-1 focus:ring-primary outline-none"
                   placeholder="Buscar por cliente o contrato..."
@@ -1064,14 +1162,19 @@ function PedidosPageContent() {
 
             <div className="space-y-3 pt-2">
               {(() => {
-                //  LÓGICA DEL FILTRO EN TIEMPO REAL 
-                const pedidosFiltrados = grupoRecepcion?.pedidosAsociados?.filter((ped: any) => {
-                  if (!busquedaRecepcion) return true;
-                  const term = busquedaRecepcion.toLowerCase().trim();
-                  const matchContrato = ped.numContrato?.toLowerCase().includes(term);
-                  const matchCliente = ped.nombreCliente?.toLowerCase().includes(term);
-                  return matchContrato || matchCliente;
-                }) || [];
+                //  LÓGICA DEL FILTRO EN TIEMPO REAL
+                const pedidosFiltrados =
+                  grupoRecepcion?.pedidosAsociados?.filter((ped: any) => {
+                    if (!busquedaRecepcion) return true;
+                    const term = busquedaRecepcion.toLowerCase().trim();
+                    const matchContrato = ped.numContrato
+                      ?.toLowerCase()
+                      .includes(term);
+                    const matchCliente = ped.nombreCliente
+                      ?.toLowerCase()
+                      .includes(term);
+                    return matchContrato || matchCliente;
+                  }) || [];
 
                 if (pedidosFiltrados.length === 0) {
                   return (
@@ -1085,12 +1188,25 @@ function PedidosPageContent() {
 
                 return pedidosFiltrados.map((ped: any) => {
                   const isExpanded = contratoExpandido === ped.id;
-                  const prendasDespachadas = ped.detalles?.filter((d: any) => d.guiaDespachoId !== null) || [];
+                  const prendasDespachadas =
+                    ped.detalles?.filter(
+                      (d: any) => d.guiaDespachoId !== null,
+                    ) || [];
                   if (prendasDespachadas.length === 0) return null;
 
-                  //  CÁLCULOS MATEMÁTICOS DEL CONTRATO (Tot, Rec, Saldo) 
-                  const totalPrendas = ped.detalles?.reduce((acc: number, d: any) => acc + (d.cantidad || 1), 0) || 0;
-                  const prendasRecibidas = ped.detalles?.filter((d: any) => d.recibidoPorVendedor).reduce((acc: number, d: any) => acc + (d.cantidad || 1), 0) || 0;
+                  //  CÁLCULOS MATEMÁTICOS DEL CONTRATO (Tot, Rec, Saldo)
+                  const totalPrendas =
+                    ped.detalles?.reduce(
+                      (acc: number, d: any) => acc + (d.cantidad || 1),
+                      0,
+                    ) || 0;
+                  const prendasRecibidas =
+                    ped.detalles
+                      ?.filter((d: any) => d.recibidoPorVendedor)
+                      .reduce(
+                        (acc: number, d: any) => acc + (d.cantidad || 1),
+                        0,
+                      ) || 0;
                   const saldo = totalPrendas - prendasRecibidas;
 
                   return (
@@ -1113,9 +1229,17 @@ function PedidosPageContent() {
                             <div className="text-[10px] font-bold text-gray-500 bg-white border border-gray-200 px-2 py-1 rounded-md w-fit flex items-center gap-2 shadow-sm">
                               <span>Tot: {totalPrendas}</span>
                               <span className="text-gray-300">|</span>
-                              <span className="text-emerald-600">Rec: {prendasRecibidas}</span>
+                              <span className="text-emerald-600">
+                                Rec: {prendasRecibidas}
+                              </span>
                               <span className="text-gray-300">|</span>
-                              <span className={saldo > 0 ? "text-red-500" : "text-gray-400"}>Saldo: {saldo}</span>
+                              <span
+                                className={
+                                  saldo > 0 ? "text-red-500" : "text-gray-400"
+                                }
+                              >
+                                Saldo: {saldo}
+                              </span>
                             </div>
                           </div>
                         </div>
@@ -1132,7 +1256,7 @@ function PedidosPageContent() {
                           {isExpanded ? "Ocultar Prendas" : "Revisar Paquete"}
                         </Button>
                       </div>
-                      
+
                       {isExpanded && (
                         <div className="p-4 border-t border-gray-200 bg-gray-50/30 overflow-x-auto">
                           <table className="w-full text-left text-xs border-collapse min-w-650px">
@@ -1143,7 +1267,9 @@ function PedidosPageContent() {
                                 <th className="pb-2">Color/Talla</th>
                                 <th className="pb-2 text-center">Cant.</th>
                                 <th className="pb-2">Estado de Recepción</th>
-                                <th className="pb-2 text-center text-rose-600 w-16">Cambios</th>
+                                <th className="pb-2 text-center text-rose-600 w-16">
+                                  Cambios
+                                </th>
                                 {esModoAdmin && (
                                   <th className="pb-2 text-center text-red-600">
                                     Admin
@@ -1220,24 +1346,34 @@ function PedidosPageContent() {
                                       )}
                                     </td>
                                     <td className="py-3 text-center border-l border-gray-100">
-                                      {p.ticketsCambio?.some((t: any) => t.estado !== "Cerrado")
-                                        ? <Badge className="bg-amber-100 text-amber-800">Cambio solicitado</Badge>
-                                        : <span className="text-gray-400">Sin solicitud</span>}
+                                      {p.ticketsCambio?.some(
+                                        (t: any) => t.estado !== "Cerrado",
+                                      ) ? (
+                                        <Badge className="bg-amber-100 text-amber-800">
+                                          Cambio solicitado
+                                        </Badge>
+                                      ) : (
+                                        <span className="text-gray-400">
+                                          Sin solicitud
+                                        </span>
+                                      )}
                                     </td>
                                     {esModoAdmin && (
                                       <td className="py-3 text-center">
                                         {recibido && (
-                                          <Allowed permission="pedidos:desbloquear_recepcion"><Button
-                                            size="icon"
-                                            variant="ghost"
-                                            title="Desbloquear Recepción"
-                                            className="h-7 w-7 text-red-500 hover:bg-red-50 border border-red-200"
-                                            onClick={() =>
-                                              handleDesbloquearRecepcion(p.id)
-                                            }
-                                          >
-                                            <LockOpen size={12} />
-                                          </Button></Allowed>
+                                          <Allowed permission="pedidos:desbloquear_recepcion">
+                                            <Button
+                                              size="icon"
+                                              variant="ghost"
+                                              title="Desbloquear Recepción"
+                                              className="h-7 w-7 text-red-500 hover:bg-red-50 border border-red-200"
+                                              onClick={() =>
+                                                handleDesbloquearRecepcion(p.id)
+                                              }
+                                            >
+                                              <LockOpen size={12} />
+                                            </Button>
+                                          </Allowed>
                                         )}
                                       </td>
                                     )}
@@ -1263,17 +1399,19 @@ function PedidosPageContent() {
               Cerrar
             </Button>
             {prendasSeleccionadas.length > 0 && (
-              <Allowed permission="pedidos:recibir"><Button
-                size="sm"
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-10 px-6 shadow-md"
-                disabled={saving}
-                onClick={handleConfirmarRecepcion}
-              >
-                <CheckCircle2 size={16} className="mr-2" />{" "}
-                {saving
-                  ? "Firmando..."
-                  : `Confirmar Recepción de ${prendasSeleccionadas.length} prenda(s)`}
-              </Button></Allowed>
+              <Allowed permission="pedidos:recibir">
+                <Button
+                  size="sm"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-10 px-6 shadow-md"
+                  disabled={saving}
+                  onClick={handleConfirmarRecepcion}
+                >
+                  <CheckCircle2 size={16} className="mr-2" />{" "}
+                  {saving
+                    ? "Firmando..."
+                    : `Confirmar Recepción de ${prendasSeleccionadas.length} prenda(s)`}
+                </Button>
+              </Allowed>
             )}
           </DialogFooter>
         </DialogContent>
@@ -1311,16 +1449,21 @@ function PedidosPageContent() {
                 <Label className="text-xs font-bold text-gray-500 uppercase">
                   1. Selecciona un Contrato
                 </Label>
-                <Allowed permission="pedidos:crear"><Button
-                  size="sm"
-                  onClick={prepararNuevoContrato}
-                  className="h-7 text-[10px] bg-blue-100 text-blue-700 hover:bg-blue-200 font-bold px-2 rounded-lg shrink-0"
-                >
-                  <PlusCircle size={12} className="mr-1" /> Nuevo
-                </Button></Allowed>
+                <Allowed permission="pedidos:crear">
+                  <Button
+                    size="sm"
+                    onClick={prepararNuevoContrato}
+                    className="h-7 text-[10px] bg-blue-100 text-blue-700 hover:bg-blue-200 font-bold px-2 rounded-lg shrink-0"
+                  >
+                    <PlusCircle size={12} className="mr-1" /> Nuevo
+                  </Button>
+                </Allowed>
               </div>
               <div className="relative w-full mb-3">
-                <Search size={14} className="absolute left-2.5 top-2.5 text-gray-400" />
+                <Search
+                  size={14}
+                  className="absolute left-2.5 top-2.5 text-gray-400"
+                />
                 <Input
                   className="pl-8 h-9 text-xs bg-white border-gray-300 focus:border-primary focus:ring-1 focus:ring-primary outline-none w-full shadow-sm"
                   placeholder="Buscar contrato o cliente..."
@@ -1330,13 +1473,18 @@ function PedidosPageContent() {
               </div>
               <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
                 {(() => {
-                  const contratosFiltrados = grupoEdit?.pedidosAsociados?.filter((ped: any) => {
-                    if (!busquedaEdit) return true;
-                    const term = busquedaEdit.toLowerCase();
-                    const matchContrato = ped.numContrato?.toLowerCase().includes(term);
-                    const matchCliente = ped.nombreCliente?.toLowerCase().includes(term);
-                    return matchContrato || matchCliente;
-                  }) || [];
+                  const contratosFiltrados =
+                    grupoEdit?.pedidosAsociados?.filter((ped: any) => {
+                      if (!busquedaEdit) return true;
+                      const term = busquedaEdit.toLowerCase();
+                      const matchContrato = ped.numContrato
+                        ?.toLowerCase()
+                        .includes(term);
+                      const matchCliente = ped.nombreCliente
+                        ?.toLowerCase()
+                        .includes(term);
+                      return matchContrato || matchCliente;
+                    }) || [];
                   if (grupoEdit?.pedidosAsociados?.length === 0) {
                     return (
                       <p className="text-xs text-gray-400 italic text-center py-4">
@@ -1391,6 +1539,7 @@ function PedidosPageContent() {
                 catalogos={catalogos}
                 onChange={setContratoData}
                 isNuevo={pedidoEditSelId === "NUEVO"}
+                permitirBilletes={pedidoEditSelId === "NUEVO"}
                 mostrarAdmin={mostrarFormContrato}
                 onToggleAdmin={() =>
                   setMostrarFormContrato(!mostrarFormContrato)
@@ -1417,48 +1566,55 @@ function PedidosPageContent() {
               <Send size={20} /> Confirmar Envío de Lote
             </DialogTitle>
           </DialogHeader>
-          
+
           <div className="space-y-4 mt-2">
             <div className="bg-emerald-50 border border-emerald-100 p-4 rounded-xl">
               <p className="text-sm text-emerald-800">
-                Estás a punto de enviar <strong>{grupoAEnviar?.contratosTotal} contratos</strong> de la escuela <strong>{grupoAEnviar?.institucionNombre}</strong> a Producción y Bodega.
+                Estás a punto de enviar{" "}
+                <strong>{grupoAEnviar?.contratosTotal} contratos</strong> de la
+                escuela <strong>{grupoAEnviar?.institucionNombre}</strong> a
+                Producción y Bodega.
               </p>
             </div>
-            
+
             <div className="space-y-2">
               <Label className="text-xs font-bold text-gray-700 uppercase">
-                ¿Con cuántos clientes hablaste en total para lograr estas ventas? *
+                ¿Con cuántos clientes hablaste en total para lograr estas
+                ventas? *
               </Label>
-              <Input 
-                className="h-11 font-black text-lg bg-gray-50 border-gray-300 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500" 
-                placeholder="Ej: 50" 
-                type="number" 
+              <Input
+                className="h-11 font-black text-lg bg-gray-50 border-gray-300 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                placeholder="Ej: 50"
+                type="number"
                 min="1"
                 value={clientesContactados}
                 onChange={(e) => setClientesContactados(e.target.value)}
               />
               <p className="text-[10px] text-gray-500 leading-tight">
-                Ingresa el número total de clientes a los que visitaste. <strong>Solo numeros enteros.</strong> 
+                Ingresa el número total de clientes a los que visitaste.{" "}
+                <strong>Solo numeros enteros.</strong>
               </p>
             </div>
           </div>
 
           <DialogFooter className="mt-4 border-t pt-4 flex gap-2">
-            <Button 
-              onClick={() => setModalEnviarOpen(false)} 
+            <Button
+              onClick={() => setModalEnviarOpen(false)}
               variant="outline"
               disabled={saving}
               className="h-10 font-bold"
             >
               Cancelar
             </Button>
-            <Allowed permission="pedidos:enviar"><Button
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-10 shadow-md" 
-              disabled={saving} 
-              onClick={confirmarEnvioOperaciones}
-            >
-              {saving ? "Enviando..." : "Cerrar y Enviar a Operaciones"}
-            </Button></Allowed>
+            <Allowed permission="pedidos:enviar">
+              <Button
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-10 shadow-md"
+                disabled={saving}
+                onClick={confirmarEnvioOperaciones}
+              >
+                {saving ? "Enviando..." : "Cerrar y Enviar a Operaciones"}
+              </Button>
+            </Allowed>
           </DialogFooter>
         </DialogContent>
       </Dialog>

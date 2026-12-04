@@ -1,7 +1,10 @@
 "use client";
 
 import { Pencil } from "lucide-react";
-import { Allowed, usePermissions } from "@/components/shared/PermissionsProvider";
+import {
+  Allowed,
+  usePermissions,
+} from "@/components/shared/PermissionsProvider";
 import React, { useState, useRef, useEffect } from "react";
 import * as XLSX from "xlsx";
 import {
@@ -41,24 +44,77 @@ export default function CatalogoSKUPage() {
   const { can, session: permissionSession } = usePermissions();
   const [skus, setSkus] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [skuEditar, setSkuEditar] = useState<{ id: number; codigo: string; isElectroDB: boolean; tipoRopa: string; producto: string; color: string; genero: string; talla: string; activo: boolean } | null>(null);
+  const [skuEditar, setSkuEditar] = useState<{
+    id: number;
+    codigo: string;
+    isElectroDB: boolean;
+    tipoRopa: string;
+    producto: string;
+    color: string;
+    genero: string;
+    talla: string;
+    activo: boolean;
+  } | null>(null);
 
   const [guardandoCodigo, setGuardandoCodigo] = useState(false);
   const guardarCodigo = async () => {
     if (!skuEditar) return;
-    if ([skuEditar.codigo, skuEditar.tipoRopa, skuEditar.color, skuEditar.genero, ...(skuEditar.isElectroDB ? [] : [skuEditar.talla])].some(v => !v.trim())) return showToast("error", "Completa los campos obligatorios.");
+    if (
+      [
+        skuEditar.codigo,
+        skuEditar.tipoRopa,
+        skuEditar.color,
+        skuEditar.genero,
+        ...(skuEditar.isElectroDB ? [] : [skuEditar.talla]),
+      ].some((v) => !v.trim())
+    )
+      return showToast("error", "Completa los campos obligatorios.");
     setGuardandoCodigo(true);
     try {
-      const res = await fetch(skuEditar.isElectroDB ? "/api/pedidos/electro" : "/api/pedidos/sku", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: skuEditar.id, codigo: skuEditar.codigo,
-        ...(skuEditar.isElectroDB ? { familia: skuEditar.tipoRopa, producto: skuEditar.producto, marcaModelo: skuEditar.color, garantia: skuEditar.genero } : { tipoRopa: skuEditar.tipoRopa, color: skuEditar.color, genero: skuEditar.genero, talla: skuEditar.talla }),
-        ...(can("skus:activar") ? { activo: skuEditar.activo } : {}) }) });
-      const result = await res.json(); if (!res.ok) throw new Error(result.error);
-      setSkuEditar(null); await cargarSKUs(); showToast("exito", "Código actualizado. Los pedidos existentes conservan su código original.");
-    } catch (error) { showToast("error", error instanceof Error ? error.message : "No se pudo actualizar"); }
-    finally { setGuardandoCodigo(false); }
+      const res = await fetch(
+        skuEditar.isElectroDB ? "/api/pedidos/electro" : "/api/pedidos/sku",
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: skuEditar.id,
+            codigo: skuEditar.codigo,
+            ...(skuEditar.isElectroDB
+              ? {
+                  familia: skuEditar.tipoRopa,
+                  producto: skuEditar.producto,
+                  marcaModelo: skuEditar.color,
+                  garantia: skuEditar.genero,
+                }
+              : {
+                  tipoRopa: skuEditar.tipoRopa,
+                  color: skuEditar.color,
+                  genero: skuEditar.genero,
+                  talla: skuEditar.talla,
+                }),
+            ...(can("skus:activar") ? { activo: skuEditar.activo } : {}),
+          }),
+        },
+      );
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error);
+      setSkuEditar(null);
+      await cargarSKUs();
+      showToast(
+        "exito",
+        "Código actualizado. Los pedidos existentes conservan su código original.",
+      );
+    } catch (error) {
+      showToast(
+        "error",
+        error instanceof Error ? error.message : "No se pudo actualizar",
+      );
+    } finally {
+      setGuardandoCodigo(false);
+    }
   };
   const [busqueda, setBusqueda] = useState("");
-  //  NUEVO: PESTAÑAS DE INVENTARIO 
+  //  NUEVO: PESTAÑAS DE INVENTARIO
   const [tabActiva, setTabActiva] = useState<"TEXTIL" | "ELECTRO">("TEXTIL");
   // PAGINACIÓN
   const [currentPage, setCurrentPage] = useState(1);
@@ -102,13 +158,13 @@ export default function CatalogoSKUPage() {
     setTimeout(() => setToastMsg(null), 5000);
   };
 
-  // 1. CARGA INTELIGENTE (AMBAS TABLAS) 
+  // 1. CARGA INTELIGENTE (AMBAS TABLAS)
   const cargarSKUs = async () => {
     setLoading(true);
     try {
       const [resTextil, resElectro] = await Promise.all([
         fetch("/api/pedidos/sku"),
-        fetch("/api/pedidos/electro")
+        fetch("/api/pedidos/electro"),
       ]);
       const dataTextil = await resTextil.json();
       const dataElectro = await resElectro.json();
@@ -117,14 +173,14 @@ export default function CatalogoSKUPage() {
       const electroFormateado = (dataElectro.raw || []).map((e: any) => ({
         id: e.id,
         codigo: e.codigo,
-        tipoRopa: e.familia,   
+        tipoRopa: e.familia,
         producto: e.producto,
-        color: e.marcaModelo,     
-        genero: e.garantia,       
+        color: e.marcaModelo,
+        genero: e.garantia,
         talla: "N/A",
         activo: e.activo,
         categoriaItem: "ELECTRO",
-        isElectroDB: true         // Bandera clave para saber a qué tabla pertenece
+        isElectroDB: true, // Bandera clave para saber a qué tabla pertenece
       }));
 
       setSkus([...(dataTextil.raw || []), ...electroFormateado]);
@@ -135,8 +191,12 @@ export default function CatalogoSKUPage() {
     }
   };
 
-  useEffect(() => { cargarSKUs(); }, []);
-  useEffect(() => { setCurrentPage(1); }, [busqueda, tabActiva]);
+  useEffect(() => {
+    cargarSKUs();
+  }, []);
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [busqueda, tabActiva]);
 
   // Lógica de lectura de archivo Excel (Se mantiene igual)
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -154,22 +214,39 @@ export default function CatalogoSKUPage() {
         const autoMap: Record<string, string> = { ...mapping };
         cols.forEach((col) => {
           const cLower = col.toLowerCase();
-          if (cLower.includes("cod") || cLower.includes("sku")) autoMap.codigo = col;
+          if (cLower.includes("cod") || cLower.includes("sku"))
+            autoMap.codigo = col;
           if (tabActiva === "TEXTIL") {
-            if (cLower.includes("tipo") || cLower.includes("prenda")) autoMap.tipoRopa = col;
+            if (cLower.includes("tipo") || cLower.includes("prenda"))
+              autoMap.tipoRopa = col;
             if (cLower.includes("color")) autoMap.color = col;
-            if (cLower.includes("genero") || cLower.includes("género") || cLower.includes("sexo")) autoMap.genero = col;
+            if (
+              cLower.includes("genero") ||
+              cLower.includes("género") ||
+              cLower.includes("sexo")
+            )
+              autoMap.genero = col;
             if (cLower.includes("talla")) autoMap.talla = col;
           } else {
-            if (cLower.includes("producto") || cLower.includes("articulo") || cLower.includes("equipo")) autoMap.producto = col; 
-            if (cLower.includes("familia") || cLower.includes("categoria")) autoMap.tipoRopa = col;
-            if (cLower.includes("marca") || cLower.includes("modelo")) autoMap.color = col;
-            if (cLower.includes("garantia") || cLower.includes("garantía")) autoMap.genero = col;
+            if (
+              cLower.includes("producto") ||
+              cLower.includes("articulo") ||
+              cLower.includes("equipo")
+            )
+              autoMap.producto = col;
+            if (cLower.includes("familia") || cLower.includes("categoria"))
+              autoMap.tipoRopa = col;
+            if (cLower.includes("marca") || cLower.includes("modelo"))
+              autoMap.color = col;
+            if (cLower.includes("garantia") || cLower.includes("garantía"))
+              autoMap.genero = col;
           }
         });
         setMapping(autoMap);
         setImportModal(true);
-      } else { showToast("alerta", "El archivo Excel está vacío."); }
+      } else {
+        showToast("alerta", "El archivo Excel está vacío.");
+      }
       if (fileInputRef.current) fileInputRef.current.value = "";
     };
     reader.readAsBinaryString(file);
@@ -177,93 +254,210 @@ export default function CatalogoSKUPage() {
 
   // 2. IMPORTACIÓN MASIVA ENRUTADA
   const ejecutarImportacion = async () => {
-    if (!mapping.codigo || !mapping.tipoRopa || !mapping.color || !mapping.genero || (!mapping.talla && tabActiva === "TEXTIL")) {
+    if (
+      !mapping.codigo ||
+      !mapping.tipoRopa ||
+      !mapping.color ||
+      !mapping.genero ||
+      (!mapping.talla && tabActiva === "TEXTIL")
+    ) {
       return showToast("error", "Debes mapear las columnas obligatorias.");
     }
     setIsImporting(true);
 
-    const endpoint = tabActiva === "TEXTIL" ? "/api/pedidos/sku" : "/api/pedidos/electro";
+    const endpoint =
+      tabActiva === "TEXTIL" ? "/api/pedidos/sku" : "/api/pedidos/electro";
     let payload;
 
     if (tabActiva === "TEXTIL") {
-      const skusProcesados = excelData.map((row) => ({
-        codigo: row[mapping.codigo] ? String(row[mapping.codigo]).trim().toUpperCase() : "",
-        tipoRopa: row[mapping.tipoRopa] ? String(row[mapping.tipoRopa]).trim().toUpperCase() : "",
-        color: row[mapping.color] ? String(row[mapping.color]).trim().toUpperCase() : "",
-        genero: row[mapping.genero] ? String(row[mapping.genero]).trim().toUpperCase() : "",
-        talla: row[mapping.talla] ? String(row[mapping.talla]).trim().toUpperCase() : "",
-        activo: true, categoriaItem: "TEXTIL",
-      })).filter((s) => s.codigo !== "" && s.tipoRopa !== "");
+      const skusProcesados = excelData
+        .map((row) => ({
+          codigo: row[mapping.codigo]
+            ? String(row[mapping.codigo]).trim().toUpperCase()
+            : "",
+          tipoRopa: row[mapping.tipoRopa]
+            ? String(row[mapping.tipoRopa]).trim().toUpperCase()
+            : "",
+          color: row[mapping.color]
+            ? String(row[mapping.color]).trim().toUpperCase()
+            : "",
+          genero: row[mapping.genero]
+            ? String(row[mapping.genero]).trim().toUpperCase()
+            : "",
+          talla: row[mapping.talla]
+            ? String(row[mapping.talla]).trim().toUpperCase()
+            : "",
+          activo: true,
+          categoriaItem: "TEXTIL",
+        }))
+        .filter((s) => s.codigo !== "" && s.tipoRopa !== "");
       payload = { skus: skusProcesados };
     } else {
-      const equiposProcesados = excelData.map((row) => ({
-        codigo: row[mapping.codigo] ? String(row[mapping.codigo]).trim().toUpperCase() : "",
-        producto: row[mapping.producto] ? String(row[mapping.producto]).trim().toUpperCase() : "",
-        familia: row[mapping.tipoRopa] ? String(row[mapping.tipoRopa]).trim().toUpperCase() : "",
-        marcaModelo: row[mapping.color] ? String(row[mapping.color]).trim().toUpperCase() : "",
-        garantia: row[mapping.genero] ? String(row[mapping.genero]).trim().toUpperCase() : "",
-        activo: true,
-      })).filter((s) => s.codigo !== "" && s.familia !== "");
+      const equiposProcesados = excelData
+        .map((row) => ({
+          codigo: row[mapping.codigo]
+            ? String(row[mapping.codigo]).trim().toUpperCase()
+            : "",
+          producto: row[mapping.producto]
+            ? String(row[mapping.producto]).trim().toUpperCase()
+            : "",
+          familia: row[mapping.tipoRopa]
+            ? String(row[mapping.tipoRopa]).trim().toUpperCase()
+            : "",
+          marcaModelo: row[mapping.color]
+            ? String(row[mapping.color]).trim().toUpperCase()
+            : "",
+          garantia: row[mapping.genero]
+            ? String(row[mapping.genero]).trim().toUpperCase()
+            : "",
+          activo: true,
+        }))
+        .filter((s) => s.codigo !== "" && s.familia !== "");
       payload = { equipos: equiposProcesados };
     }
 
     try {
-      const res = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, importacion: true }) });
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, importacion: true }),
+      });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       showToast("exito", `¡Catálogo procesado en bodega ${tabActiva}!`);
       setImportModal(false);
       cargarSKUs();
-    } catch (error) { showToast("error", `Hubo un error al subir los códigos al servidor.`); } finally { setIsImporting(false); }
+    } catch (error) {
+      showToast("error", `Hubo un error al subir los códigos al servidor.`);
+    } finally {
+      setIsImporting(false);
+    }
   };
 
   // 🔥 3. CREACIÓN INDIVIDUAL ENRUTADA 🔥
   const handleGuardarIndividual = async () => {
-    if (!nuevoSku.codigo || !nuevoSku.tipoRopa || !nuevoSku.color || !nuevoSku.genero || (!nuevoSku.talla && tabActiva === "TEXTIL")) {
-      return showToast("error", "Por favor llena todos los campos obligatorios.");
+    if (
+      !nuevoSku.codigo ||
+      !nuevoSku.tipoRopa ||
+      !nuevoSku.color ||
+      !nuevoSku.genero ||
+      (!nuevoSku.talla && tabActiva === "TEXTIL")
+    ) {
+      return showToast(
+        "error",
+        "Por favor llena todos los campos obligatorios.",
+      );
     }
     setIsSaving(true);
     try {
-      const endpoint = tabActiva === "TEXTIL" ? "/api/pedidos/sku" : "/api/pedidos/electro";
+      const endpoint =
+        tabActiva === "TEXTIL" ? "/api/pedidos/sku" : "/api/pedidos/electro";
       let payload;
 
       if (tabActiva === "TEXTIL") {
-        payload = { skus: [{ codigo: nuevoSku.codigo.trim().toUpperCase(), tipoRopa: nuevoSku.tipoRopa.trim().toUpperCase(), color: nuevoSku.color.trim().toUpperCase(), genero: nuevoSku.genero.trim().toUpperCase(), talla: nuevoSku.talla.trim().toUpperCase(), activo: true, categoriaItem: "TEXTIL" }] };
+        payload = {
+          skus: [
+            {
+              codigo: nuevoSku.codigo.trim().toUpperCase(),
+              tipoRopa: nuevoSku.tipoRopa.trim().toUpperCase(),
+              color: nuevoSku.color.trim().toUpperCase(),
+              genero: nuevoSku.genero.trim().toUpperCase(),
+              talla: nuevoSku.talla.trim().toUpperCase(),
+              activo: true,
+              categoriaItem: "TEXTIL",
+            },
+          ],
+        };
       } else {
-        payload = { equipos: [{ codigo: nuevoSku.codigo.trim().toUpperCase(), producto: nuevoSku.producto.trim().toUpperCase(), familia: nuevoSku.tipoRopa.trim().toUpperCase(), marcaModelo: nuevoSku.color.trim().toUpperCase(), garantia: nuevoSku.genero.trim().toUpperCase(), activo: true }] };
+        payload = {
+          equipos: [
+            {
+              codigo: nuevoSku.codigo.trim().toUpperCase(),
+              producto: nuevoSku.producto.trim().toUpperCase(),
+              familia: nuevoSku.tipoRopa.trim().toUpperCase(),
+              marcaModelo: nuevoSku.color.trim().toUpperCase(),
+              garantia: nuevoSku.genero.trim().toUpperCase(),
+              activo: true,
+            },
+          ],
+        };
       }
 
-      const res = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       showToast("exito", "Ítem guardado correctamente en su tabla.");
       setModalNuevoOpen(false);
-      setNuevoSku({ codigo: "", tipoRopa: "", producto: "",  color: "", genero: "", talla: "" });
+      setNuevoSku({
+        codigo: "",
+        tipoRopa: "",
+        producto: "",
+        color: "",
+        genero: "",
+        talla: "",
+      });
       cargarSKUs();
-    } catch (error) { showToast("error", "Ocurrió un error al procesar el código."); } finally { setIsSaving(false); }
+    } catch (error) {
+      showToast("error", "Ocurrió un error al procesar el código.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   // 🔥 4. BOTÓN DE APAGADO/ENCENDIDO ENRUTADO 🔥
-  const handleToggleActivo = async (id: string, currentStatus: boolean, isElectroDB: boolean) => {
+  const handleToggleActivo = async (
+    id: string,
+    currentStatus: boolean,
+    isElectroDB: boolean,
+  ) => {
     try {
-      const endpoint = isElectroDB ? "/api/pedidos/electro" : "/api/pedidos/sku";
-      const res = await fetch(endpoint, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, activo: !currentStatus }) });
+      const endpoint = isElectroDB
+        ? "/api/pedidos/electro"
+        : "/api/pedidos/sku";
+      const res = await fetch(endpoint, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, activo: !currentStatus }),
+      });
       if (!res.ok) throw new Error();
 
-      setSkus((prev) => prev.map((s) => (s.id === id && !!s.isElectroDB === isElectroDB ? { ...s, activo: !currentStatus } : s)));
-      showToast("exito", `Ítem ${!currentStatus ? "activado" : "desactivado"} correctamente.`);
-    } catch (e) { showToast("error", "Error al actualizar el estado."); }
+      setSkus((prev) =>
+        prev.map((s) =>
+          s.id === id && !!s.isElectroDB === isElectroDB
+            ? { ...s, activo: !currentStatus }
+            : s,
+        ),
+      );
+      showToast(
+        "exito",
+        `Ítem ${!currentStatus ? "activado" : "desactivado"} correctamente.`,
+      );
+    } catch (e) {
+      showToast("error", "Error al actualizar el estado.");
+    }
   };
-  
+
   // FILTRADO INTELIGENTE POR PESTAÑA
   const skusFiltrados = skus.filter(
     (s) =>
       (s.categoriaItem === tabActiva ||
         (!s.categoriaItem && tabActiva === "TEXTIL")) && // Por defecto los antiguos son Textil
-      busqueda.trim().toLowerCase().split(/\s+/).every((termino) =>
-        [s.codigo, s.tipoRopa, s.color, s.genero, s.talla, s.producto]
-          .some((valor) => String(valor || "").toLowerCase().includes(termino)),
-      ),
+      busqueda
+        .trim()
+        .toLowerCase()
+        .split(/\s+/)
+        .every((termino) =>
+          [s.codigo, s.tipoRopa, s.color, s.genero, s.talla, s.producto].some(
+            (valor) =>
+              String(valor || "")
+                .toLowerCase()
+                .includes(termino),
+          ),
+        ),
   );
 
   const totalPages = Math.max(
@@ -288,22 +482,24 @@ export default function CatalogoSKUPage() {
         </div>
 
         <div className="flex gap-2">
-          <Allowed permission="skus:crear"><Button
-            onClick={() => {
-              setNuevoSku({
-                codigo: "",
-                producto: "",
-                tipoRopa: "",
-                color: "",
-                genero: "",
-                talla: "",
-              });
-              setModalNuevoOpen(true);
-            }}
-            className={`${tabActiva === "TEXTIL" ? "bg-blue-600 hover:bg-blue-700" : "bg-purple-600 hover:bg-purple-700"} text-white shadow-md font-bold transition-colors`}
-          >
-            <Plus size={16} className="mr-1" /> Nuevo Manual
-          </Button></Allowed>
+          <Allowed permission="skus:crear">
+            <Button
+              onClick={() => {
+                setNuevoSku({
+                  codigo: "",
+                  producto: "",
+                  tipoRopa: "",
+                  color: "",
+                  genero: "",
+                  talla: "",
+                });
+                setModalNuevoOpen(true);
+              }}
+              className={`${tabActiva === "TEXTIL" ? "bg-blue-600 hover:bg-blue-700" : "bg-purple-600 hover:bg-purple-700"} text-white shadow-md font-bold transition-colors`}
+            >
+              <Plus size={16} className="mr-1" /> Nuevo Manual
+            </Button>
+          </Allowed>
 
           <input
             type="file"
@@ -312,12 +508,14 @@ export default function CatalogoSKUPage() {
             ref={fileInputRef}
             onChange={handleFileUpload}
           />
-          <Allowed permission="skus:importar"><Button
-            onClick={() => fileInputRef.current?.click()}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-md font-bold"
-          >
-            <Upload size={16} className="mr-2" /> Carga Masiva
-          </Button></Allowed>
+          <Allowed permission="skus:importar">
+            <Button
+              onClick={() => fileInputRef.current?.click()}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-md font-bold"
+            >
+              <Upload size={16} className="mr-2" /> Carga Masiva
+            </Button>
+          </Allowed>
         </div>
       </div>
 
@@ -373,7 +571,9 @@ export default function CatalogoSKUPage() {
                     : "Familia / Categoría"}
                 </TableHead>
                 {tabActiva === "ELECTRO" && (
-                  <TableHead className="font-bold text-gray-700">Producto</TableHead>
+                  <TableHead className="font-bold text-gray-700">
+                    Producto
+                  </TableHead>
                 )}
                 <TableHead className="font-bold text-gray-700">
                   {tabActiva === "TEXTIL" ? "Color" : "Marca / Modelo"}
@@ -456,16 +656,40 @@ export default function CatalogoSKUPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-center">
-                      <Allowed permission="skus:editar"><Button size="icon" variant="ghost" title="Editar código" aria-label="Editar código" onClick={() => { setSkuEditar({ ...item, isElectroDB: !!item.isElectroDB, producto: item.producto ?? "" }); }}><Pencil size={15} /></Button></Allowed>
-                      <Allowed permission="skus:activar"><Button
-                        size="icon"
-                        variant="ghost"
-                        title={item.activo ? "Desactivar SKU" : "Activar SKU"}
-                        className={`h-8 w-8 ${item.activo ? "text-red-500 hover:bg-red-50" : "text-emerald-500 hover:bg-emerald-50"}`}
-                        onClick={() => handleToggleActivo(item.id, item.activo, item.isElectroDB)}
-                      >
-                        <Power size={16} />
-                      </Button></Allowed>
+                      <Allowed permission="skus:editar">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          title="Editar código"
+                          aria-label="Editar código"
+                          onClick={() => {
+                            setSkuEditar({
+                              ...item,
+                              isElectroDB: !!item.isElectroDB,
+                              producto: item.producto ?? "",
+                            });
+                          }}
+                        >
+                          <Pencil size={15} />
+                        </Button>
+                      </Allowed>
+                      <Allowed permission="skus:activar">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          title={item.activo ? "Desactivar SKU" : "Activar SKU"}
+                          className={`h-8 w-8 ${item.activo ? "text-red-500 hover:bg-red-50" : "text-emerald-500 hover:bg-emerald-50"}`}
+                          onClick={() =>
+                            handleToggleActivo(
+                              item.id,
+                              item.activo,
+                              item.isElectroDB,
+                            )
+                          }
+                        >
+                          <Power size={16} />
+                        </Button>
+                      </Allowed>
                     </TableCell>
                   </TableRow>
                 ))
@@ -507,36 +731,126 @@ export default function CatalogoSKUPage() {
       </div>
 
       {/*MODAL: NUEVO SKU INDIVIDUAL DINÁMICO ➕ */}
-      <Dialog open={!!skuEditar} onOpenChange={open => { if (!open && !guardandoCodigo) setSkuEditar(null); }}>
+      <Dialog
+        open={!!skuEditar}
+        onOpenChange={(open) => {
+          if (!open && !guardandoCodigo) setSkuEditar(null);
+        }}
+      >
         <DialogContent className="bg-white sm:max-w-md max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Editar SKU y características</DialogTitle></DialogHeader>
-          <p className="text-sm text-gray-600">Los cambios se aplican al catálogo. Los pedidos anteriores conservan sus datos originales.</p>
-          {skuEditar && <fieldset disabled={guardandoCodigo} className="space-y-3">
-            {([
-              ["codigo", "Código SKU *"],
-              ["tipoRopa", skuEditar.isElectroDB ? "Familia *" : "Tipo de prenda *"],
-              ...(skuEditar.isElectroDB ? [["producto", "Producto"]] : []),
-              ["color", skuEditar.isElectroDB ? "Marca / Modelo *" : "Color *"],
-              ...(skuEditar.isElectroDB ? [["genero", "Garantía *"]] : [["talla", "Talla *"]]),
-            ] as ["codigo" | "tipoRopa" | "producto" | "color" | "genero" | "talla", string][]).map(([campo, etiqueta]) => <div key={campo}>
-              <Label htmlFor={`editar-${campo}`}>{etiqueta}</Label>
-              <Input id={`editar-${campo}`} className="uppercase mt-1" value={skuEditar[campo]} onChange={e => setSkuEditar({ ...skuEditar, [campo]: e.target.value.toUpperCase() })} />
-            </div>)}
-            {!skuEditar.isElectroDB && <div>
-              <Label htmlFor="editar-genero">Género *</Label>
-              <select id="editar-genero" className="w-full h-9 border rounded-md px-3 text-sm bg-white" value={skuEditar.genero} onChange={e => setSkuEditar({ ...skuEditar, genero: e.target.value })}>
-                <option value="">Seleccione...</option>
-                {!["", "UNISEX", "HOMBRE", "MUJER"].includes(skuEditar.genero) && <option value={skuEditar.genero}>{skuEditar.genero}</option>}
-                <option value="UNISEX">UNISEX</option><option value="HOMBRE">HOMBRE</option><option value="MUJER">MUJER</option>
-              </select>
-            </div>}
-            <div><Label htmlFor="editar-estado">Estado</Label>
-              <select id="editar-estado" disabled={!can("skus:activar")} className="w-full h-9 border rounded-md px-3 text-sm bg-white disabled:opacity-50" value={String(skuEditar.activo)} onChange={e => setSkuEditar({ ...skuEditar, activo: e.target.value === "true" })}>
-                <option value="true">Activo</option><option value="false">Inactivo</option>
-              </select>
-            </div>
-          </fieldset>}
-          <DialogFooter><Button variant="outline" disabled={guardandoCodigo} onClick={() => setSkuEditar(null)}>Cancelar</Button><Allowed permission="skus:editar"><Button disabled={guardandoCodigo || !skuEditar?.codigo.trim()} onClick={guardarCodigo}>{guardandoCodigo ? "Guardando..." : "Guardar cambios"}</Button></Allowed></DialogFooter>
+          <DialogHeader>
+            <DialogTitle>Editar SKU y características</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-gray-600">
+            Los cambios se aplican al catálogo. Los pedidos anteriores conservan
+            sus datos originales.
+          </p>
+          {skuEditar && (
+            <fieldset disabled={guardandoCodigo} className="space-y-3">
+              {(
+                [
+                  ["codigo", "Código SKU *"],
+                  [
+                    "tipoRopa",
+                    skuEditar.isElectroDB ? "Familia *" : "Tipo de prenda *",
+                  ],
+                  ...(skuEditar.isElectroDB ? [["producto", "Producto"]] : []),
+                  [
+                    "color",
+                    skuEditar.isElectroDB ? "Marca / Modelo *" : "Color *",
+                  ],
+                  ...(skuEditar.isElectroDB
+                    ? [["genero", "Garantía *"]]
+                    : [["talla", "Talla *"]]),
+                ] as [
+                  (
+                    | "codigo"
+                    | "tipoRopa"
+                    | "producto"
+                    | "color"
+                    | "genero"
+                    | "talla"
+                  ),
+                  string,
+                ][]
+              ).map(([campo, etiqueta]) => (
+                <div key={campo}>
+                  <Label htmlFor={`editar-${campo}`}>{etiqueta}</Label>
+                  <Input
+                    id={`editar-${campo}`}
+                    className="uppercase mt-1"
+                    value={skuEditar[campo]}
+                    onChange={(e) =>
+                      setSkuEditar({
+                        ...skuEditar,
+                        [campo]: e.target.value.toUpperCase(),
+                      })
+                    }
+                  />
+                </div>
+              ))}
+              {!skuEditar.isElectroDB && (
+                <div>
+                  <Label htmlFor="editar-genero">Género *</Label>
+                  <select
+                    id="editar-genero"
+                    className="w-full h-9 border rounded-md px-3 text-sm bg-white"
+                    value={skuEditar.genero}
+                    onChange={(e) =>
+                      setSkuEditar({ ...skuEditar, genero: e.target.value })
+                    }
+                  >
+                    <option value="">Seleccione...</option>
+                    {!["", "UNISEX", "HOMBRE", "MUJER"].includes(
+                      skuEditar.genero,
+                    ) && (
+                      <option value={skuEditar.genero}>
+                        {skuEditar.genero}
+                      </option>
+                    )}
+                    <option value="UNISEX">UNISEX</option>
+                    <option value="HOMBRE">HOMBRE</option>
+                    <option value="MUJER">MUJER</option>
+                  </select>
+                </div>
+              )}
+              <div>
+                <Label htmlFor="editar-estado">Estado</Label>
+                <select
+                  id="editar-estado"
+                  disabled={!can("skus:activar")}
+                  className="w-full h-9 border rounded-md px-3 text-sm bg-white disabled:opacity-50"
+                  value={String(skuEditar.activo)}
+                  onChange={(e) =>
+                    setSkuEditar({
+                      ...skuEditar,
+                      activo: e.target.value === "true",
+                    })
+                  }
+                >
+                  <option value="true">Activo</option>
+                  <option value="false">Inactivo</option>
+                </select>
+              </div>
+            </fieldset>
+          )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={guardandoCodigo}
+              onClick={() => setSkuEditar(null)}
+            >
+              Cancelar
+            </Button>
+            <Allowed permission="skus:editar">
+              <Button
+                disabled={guardandoCodigo || !skuEditar?.codigo.trim()}
+                onClick={guardarCodigo}
+              >
+                {guardandoCodigo ? "Guardando..." : "Guardar cambios"}
+              </Button>
+            </Allowed>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       <Dialog open={modalNuevoOpen} onOpenChange={setModalNuevoOpen}>
@@ -646,7 +960,10 @@ export default function CatalogoSKUPage() {
                     list="familias-electro-list"
                     value={nuevoSku.tipoRopa}
                     onChange={(e) =>
-                      setNuevoSku({ ...nuevoSku, tipoRopa: e.target.value.toUpperCase() })
+                      setNuevoSku({
+                        ...nuevoSku,
+                        tipoRopa: e.target.value.toUpperCase(),
+                      })
                     }
                   />
                   <datalist id="familias-electro-list">
@@ -654,29 +971,45 @@ export default function CatalogoSKUPage() {
                       new Set(
                         skus
                           .filter((s: any) => s.categoriaItem === "ELECTRO")
-                          .map((s: any) => s.tipoRopa)
-                      )
+                          .map((s: any) => s.tipoRopa),
+                      ),
                     ).map((fam: any) => (
                       <option key={fam} value={fam} />
                     ))}
                   </datalist>
                 </div>
                 <div className="relative mt-3">
-                  <Label className="text-xs font-bold text-gray-600">Producto *</Label>
+                  <Label className="text-xs font-bold text-gray-600">
+                    Producto *
+                  </Label>
                   <Input
                     className="w-full h-9 border border-gray-300 rounded-md px-3 text-sm mt-1 bg-white uppercase"
                     placeholder="Ej: PROYECTOR, TELEVISOR..."
                     list="productos-electro-list"
                     value={nuevoSku.producto}
-                    onChange={(e) => setNuevoSku({ ...nuevoSku, producto: e.target.value.toUpperCase() })}
+                    onChange={(e) =>
+                      setNuevoSku({
+                        ...nuevoSku,
+                        producto: e.target.value.toUpperCase(),
+                      })
+                    }
                   />
                   <datalist id="productos-electro-list">
-                    {Array.from(new Set(skus.filter((s: any) => s.categoriaItem === "ELECTRO" && s.producto).map((s: any) => s.producto))).map((prod: any) => (
+                    {Array.from(
+                      new Set(
+                        skus
+                          .filter(
+                            (s: any) =>
+                              s.categoriaItem === "ELECTRO" && s.producto,
+                          )
+                          .map((s: any) => s.producto),
+                      ),
+                    ).map((prod: any) => (
                       <option key={prod} value={prod} />
                     ))}
                   </datalist>
                 </div>
-                
+
                 <div>
                   <Label className="text-xs font-bold text-gray-600">
                     Marca / Modelo *
@@ -715,14 +1048,16 @@ export default function CatalogoSKUPage() {
             >
               Cancelar
             </Button>
-            <Allowed permission="skus:crear"><Button
-              size="sm"
-              className={`${tabActiva === "TEXTIL" ? "bg-blue-600 hover:bg-blue-700" : "bg-purple-600 hover:bg-purple-700"} text-white font-bold`}
-              onClick={handleGuardarIndividual}
-              disabled={isSaving}
-            >
-              {isSaving ? "Guardando..." : "Guardar SKU"}
-            </Button></Allowed>
+            <Allowed permission="skus:crear">
+              <Button
+                size="sm"
+                className={`${tabActiva === "TEXTIL" ? "bg-blue-600 hover:bg-blue-700" : "bg-purple-600 hover:bg-purple-700"} text-white font-bold`}
+                onClick={handleGuardarIndividual}
+                disabled={isSaving}
+              >
+                {isSaving ? "Guardando..." : "Guardar SKU"}
+              </Button>
+            </Allowed>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -878,14 +1213,22 @@ export default function CatalogoSKUPage() {
                   </select>
                 </div>
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-bold w-1/2 text-gray-700">Columna: Producto</Label>
+                  <Label className="text-xs font-bold w-1/2 text-gray-700">
+                    Columna: Producto
+                  </Label>
                   <select
                     className="w-1/2 h-9 border border-gray-300 rounded-md px-2 text-xs bg-white"
                     value={mapping.producto}
-                    onChange={(e) => setMapping({ ...mapping, producto: e.target.value })}
+                    onChange={(e) =>
+                      setMapping({ ...mapping, producto: e.target.value })
+                    }
                   >
                     <option value="">Seleccione...</option>
-                    {excelColumns.map((col) => ( <option key={col} value={col}>{col}</option> ))}
+                    {excelColumns.map((col) => (
+                      <option key={col} value={col}>
+                        {col}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="flex items-center justify-between">
@@ -938,14 +1281,16 @@ export default function CatalogoSKUPage() {
             >
               Cancelar
             </Button>
-            <Allowed permission="skus:importar"><Button
-              size="sm"
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-              onClick={ejecutarImportacion}
-              disabled={isImporting}
-            >
-              {isImporting ? "Guardando..." : "Subir Códigos"}
-            </Button></Allowed>
+            <Allowed permission="skus:importar">
+              <Button
+                size="sm"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                onClick={ejecutarImportacion}
+                disabled={isImporting}
+              >
+                {isImporting ? "Guardando..." : "Subir Códigos"}
+              </Button>
+            </Allowed>
           </DialogFooter>
         </DialogContent>
       </Dialog>

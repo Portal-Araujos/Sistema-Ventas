@@ -23,7 +23,10 @@ export async function GET(
     filename === "." ||
     filename === ".."
   ) {
-    return NextResponse.json({ error: "Adjunto no encontrado" }, { status: 404 });
+    return NextResponse.json(
+      { error: "Adjunto no encontrado" },
+      { status: 404 },
+    );
   }
 
   const message = await prisma.mensajeTicket.findFirst({
@@ -39,7 +42,10 @@ export async function GET(
     },
   });
   if (!message) {
-    return NextResponse.json({ error: "Adjunto no encontrado" }, { status: 404 });
+    return NextResponse.json(
+      { error: "Adjunto no encontrado" },
+      { status: 404 },
+    );
   }
   const user = await prisma.usuario.findUnique({
     where: { id: session.id },
@@ -61,7 +67,12 @@ export async function GET(
 
   let fileBuffer: Buffer;
   try {
-    const storagePath = path.join(process.cwd(), "storage", "uploads", filename);
+    const storagePath = path.join(
+      process.cwd(),
+      "storage",
+      "uploads",
+      filename,
+    );
     let filePath = storagePath;
     try {
       await stat(storagePath);
@@ -79,7 +90,10 @@ export async function GET(
     fileBuffer = await readFile(filePath);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return NextResponse.json({ error: "Adjunto no encontrado" }, { status: 404 });
+      return NextResponse.json(
+        { error: "Adjunto no encontrado" },
+        { status: 404 },
+      );
     }
     console.error("Error al leer adjunto:", error);
     return NextResponse.json(

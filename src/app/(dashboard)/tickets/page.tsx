@@ -1,7 +1,12 @@
 "use client";
 
-import { usePermissions, Allowed } from "@/components/shared/PermissionsProvider";
-import TicketAttachments, { pegarArchivosTicket } from "@/components/shared/TicketAttachments";
+import {
+  usePermissions,
+  Allowed,
+} from "@/components/shared/PermissionsProvider";
+import TicketAttachments, {
+  pegarArchivosTicket,
+} from "@/components/shared/TicketAttachments";
 
 import React, { useState, useEffect } from "react";
 import {
@@ -165,7 +170,8 @@ export default function TicketsPage() {
         if (Array.isArray(dataTickets.usuarios)) {
           setUsuarios(dataTickets.usuarios); // 🔥 Carga garantizada para vendedores y todos los roles
         }
-        if (!currentUser.id && dataTickets.currentUser.puedeVerTodos) setTabActiva("General");
+        if (!currentUser.id && dataTickets.currentUser.puedeVerTodos)
+          setTabActiva("General");
         else if (!currentUser.id && dataTickets.currentUser.rol === "vendedor")
           setTabActiva("Mios");
         else if (!currentUser.id) setTabActiva("MiArea");
@@ -189,16 +195,31 @@ export default function TicketsPage() {
   }, []);
   useEffect(() => {
     const sincronizar = () => {
-      const id = Number(new URL(window.location.href).searchParams.get("ticketId"));
+      const id = Number(
+        new URL(window.location.href).searchParams.get("ticketId"),
+      );
       setSelectedTicketId(Number.isSafeInteger(id) && id > 0 ? id : null);
       setChatOpen(Number.isSafeInteger(id) && id > 0);
     };
     const url = new URL(window.location.href);
     const id = Number(url.searchParams.get("ticketId"));
-    if (Number.isSafeInteger(id) && id > 0 && !window.history.state?.ticketEntry) {
-      const listado = new URL(url); listado.searchParams.delete("ticketId");
-      window.history.replaceState({ ...window.history.state, ticketEntry: false }, "", listado);
-      window.history.pushState({ ...window.history.state, ticketEntry: true }, "", url);
+    if (
+      Number.isSafeInteger(id) &&
+      id > 0 &&
+      !window.history.state?.ticketEntry
+    ) {
+      const listado = new URL(url);
+      listado.searchParams.delete("ticketId");
+      window.history.replaceState(
+        { ...window.history.state, ticketEntry: false },
+        "",
+        listado,
+      );
+      window.history.pushState(
+        { ...window.history.state, ticketEntry: true },
+        "",
+        url,
+      );
     }
     sincronizar();
     window.addEventListener("popstate", sincronizar);
@@ -234,8 +255,9 @@ export default function TicketsPage() {
   };
 
   const handleCrearTicket = async () => {
-    if (!nuevoTicket.tipo) return alert("Por favor, selecciona el ÁREA RESPONSABLE.");
-    
+    if (!nuevoTicket.tipo)
+      return alert("Por favor, selecciona el ÁREA RESPONSABLE.");
+
     // 🔥 CAMBIO: Validamos Asunto y Escuela, pero el Mensaje es flexible si hay archivo 🔥
     if (!nuevoTicket.asunto) {
       return alert("Completa el asunto.");
@@ -243,9 +265,11 @@ export default function TicketsPage() {
     if (!nuevoTicket.mensajeInicial.trim() && !archivoNuevoTicket.length) {
       return alert("Debes escribir un mensaje o adjuntar un archivo/audio.");
     }
-    
-    if (nuevoTicket.asignadosIds.length === 0) return alert("Debes asignar el ticket a por lo menos 1 persona.");
-    if (!nuevoTicket.fechaLimite) return alert("Debes seleccionar una Fecha Límite de resolución.");
+
+    if (nuevoTicket.asignadosIds.length === 0)
+      return alert("Debes asignar el ticket a por lo menos 1 persona.");
+    if (!nuevoTicket.fechaLimite)
+      return alert("Debes seleccionar una Fecha Límite de resolución.");
 
     setSaving(true);
     try {
@@ -257,18 +281,23 @@ export default function TicketsPage() {
       formData.append("asunto", nuevoTicket.asunto);
       formData.append("fechaLimite", nuevoTicket.fechaLimite);
       formData.append("asignadosIds", JSON.stringify(nuevoTicket.asignadosIds));
-      
+
       // 🔥 Texto automático si el vendedor solo grabó un audio 🔥
-      const textoInicial = nuevoTicket.mensajeInicial.trim() 
-        ? nuevoTicket.mensajeInicial 
-        : (archivoNuevoTicket[0]?.type.startsWith("audio/") ? "🎵 Nota de voz de solicitud" : "📎 Archivo adjunto enviado");
-      
+      const textoInicial = nuevoTicket.mensajeInicial.trim()
+        ? nuevoTicket.mensajeInicial
+        : archivoNuevoTicket[0]?.type.startsWith("audio/")
+          ? "🎵 Nota de voz de solicitud"
+          : "📎 Archivo adjunto enviado";
+
       formData.append("mensajeInicial", textoInicial);
 
-      archivoNuevoTicket.forEach(file => formData.append("file", file));
+      archivoNuevoTicket.forEach((file) => formData.append("file", file));
 
-      const res = await fetch("/api/tickets", { method: "POST", body: formData });
-      
+      const res = await fetch("/api/tickets", {
+        method: "POST",
+        body: formData,
+      });
+
       if (res.ok) {
         setNuevoModalOpen(false);
         setNuevoTicket({
@@ -294,13 +323,25 @@ export default function TicketsPage() {
   };
 
   const abrirChat = (ticketId: number) => {
-    const url = new URL(window.location.href); url.searchParams.set("ticketId", String(ticketId));
-    window.history.pushState({ ...window.history.state, ticketEntry: true }, "", url);
-    setSelectedTicketId(ticketId); setChatOpen(true);
+    const url = new URL(window.location.href);
+    url.searchParams.set("ticketId", String(ticketId));
+    window.history.pushState(
+      { ...window.history.state, ticketEntry: true },
+      "",
+      url,
+    );
+    setSelectedTicketId(ticketId);
+    setChatOpen(true);
   };
   const cerrarChat = () => {
     if (window.history.state?.ticketEntry) window.history.back();
-    else { const url = new URL(window.location.href); url.searchParams.delete("ticketId"); window.history.replaceState(window.history.state, "", url); setChatOpen(false); setSelectedTicketId(null); }
+    else {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("ticketId");
+      window.history.replaceState(window.history.state, "", url);
+      setChatOpen(false);
+      setSelectedTicketId(null);
+    }
     void cargarDatos();
   };
 
@@ -328,10 +369,15 @@ export default function TicketsPage() {
   };
 
   const ticketsDelArea = tickets.filter((t) => {
-    if (currentUser.puedeVerTodos) return tabActiva === "General" || t.tipo === tabActiva;
+    if (currentUser.puedeVerTodos)
+      return tabActiva === "General" || t.tipo === tabActiva;
     if (currentUser.rol === "vendedor") return true;
     if (tabActiva === "MiArea") return t.tipo === currentUser.departamento;
-    if (tabActiva === "Mios") return t.creadorId === currentUser.id || t.asignados?.some((a: any) => a.id === currentUser.id);
+    if (tabActiva === "Mios")
+      return (
+        t.creadorId === currentUser.id ||
+        t.asignados?.some((a: any) => a.id === currentUser.id)
+      );
     return true;
   });
 
@@ -368,7 +414,7 @@ export default function TicketsPage() {
     }
     return true;
   });
-  // ORDEN INTELIGENTE (3 NIVELES) 
+  // ORDEN INTELIGENTE (3 NIVELES)
   const sortedTickets = [...ticketsFiltrados].sort((a, b) => {
     if (sortConfig) {
       let aVal = a[sortConfig.key];
@@ -411,11 +457,21 @@ export default function TicketsPage() {
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage,
   );
-  const conteoAbiertos = ticketsDelArea.filter((t) => t.estado === "Abierto" || t.estado === "Re-Abierto").length;
-  const conteoVencidos = ticketsDelArea.filter((t) => t.estado === "Vencido").length;
-  const conteoPendientes = ticketsDelArea.filter((t) => t.estado === "Pendiente").length;
-  const conteoResueltos = ticketsDelArea.filter((t) => t.estado === "Resuelto").length;
-  const conteoCerrados = ticketsDelArea.filter((t) => t.estado === "Cerrado").length;
+  const conteoAbiertos = ticketsDelArea.filter(
+    (t) => t.estado === "Abierto" || t.estado === "Re-Abierto",
+  ).length;
+  const conteoVencidos = ticketsDelArea.filter(
+    (t) => t.estado === "Vencido",
+  ).length;
+  const conteoPendientes = ticketsDelArea.filter(
+    (t) => t.estado === "Pendiente",
+  ).length;
+  const conteoResueltos = ticketsDelArea.filter(
+    (t) => t.estado === "Resuelto",
+  ).length;
+  const conteoCerrados = ticketsDelArea.filter(
+    (t) => t.estado === "Cerrado",
+  ).length;
 
   return (
     <div className="p-4 md:p-8 flex flex-col gap-6 min-h-screen bg-gray-50/30 overflow-x-hidden">
@@ -438,12 +494,14 @@ export default function TicketsPage() {
               <HardDrive size={18} className="mr-2" /> Mantenimiento
             </Button>
           )}
-          <Allowed permission="tickets:crear"><Button
-            className="bg-primary hover:bg-primary/90 text-white shadow-md font-bold h-10 px-5 flex-1 sm:flex-none"
-            onClick={() => setNuevoModalOpen(true)}
-          >
-            <Plus size={18} className="mr-2" /> Nuevo Ticket
-          </Button></Allowed>
+          <Allowed permission="tickets:crear">
+            <Button
+              className="bg-primary hover:bg-primary/90 text-white shadow-md font-bold h-10 px-5 flex-1 sm:flex-none"
+              onClick={() => setNuevoModalOpen(true)}
+            >
+              <Plus size={18} className="mr-2" /> Nuevo Ticket
+            </Button>
+          </Allowed>
         </div>
       </div>
 
@@ -457,8 +515,12 @@ export default function TicketsPage() {
             <Inbox size={24} />
           </div>
           <div>
-            <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Abiertos</p>
-            <p className="text-2xl font-black text-gray-900">{conteoAbiertos}</p>
+            <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+              Abiertos
+            </p>
+            <p className="text-2xl font-black text-gray-900">
+              {conteoAbiertos}
+            </p>
           </div>
         </div>
         <div
@@ -469,8 +531,12 @@ export default function TicketsPage() {
             <AlertCircle size={24} />
           </div>
           <div>
-            <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Vencidos (SLA)</p>
-            <p className="text-2xl font-black text-rose-600 animate-pulse">{conteoVencidos}</p>
+            <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+              Vencidos (SLA)
+            </p>
+            <p className="text-2xl font-black text-rose-600 animate-pulse">
+              {conteoVencidos}
+            </p>
           </div>
         </div>
         <div
@@ -481,8 +547,12 @@ export default function TicketsPage() {
             <Clock size={24} />
           </div>
           <div>
-            <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Pendientes</p>
-            <p className="text-2xl font-black text-gray-900">{conteoPendientes}</p>
+            <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+              Pendientes
+            </p>
+            <p className="text-2xl font-black text-gray-900">
+              {conteoPendientes}
+            </p>
           </div>
         </div>
         <div
@@ -493,8 +563,12 @@ export default function TicketsPage() {
             <CheckCircle2 size={24} />
           </div>
           <div>
-            <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">X Confirmar</p>
-            <p className="text-2xl font-black text-gray-900">{conteoResueltos}</p>
+            <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+              X Confirmar
+            </p>
+            <p className="text-2xl font-black text-gray-900">
+              {conteoResueltos}
+            </p>
           </div>
         </div>
         <div
@@ -505,8 +579,12 @@ export default function TicketsPage() {
             <CheckCircle2 size={24} />
           </div>
           <div>
-            <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">Cerrados</p>
-            <p className="text-2xl font-black text-gray-900">{conteoCerrados}</p>
+            <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+              Cerrados
+            </p>
+            <p className="text-2xl font-black text-gray-900">
+              {conteoCerrados}
+            </p>
           </div>
         </div>
       </div>
@@ -583,7 +661,7 @@ export default function TicketsPage() {
                 onClick={() => setTabActiva("General")}
                 className={`px-4 py-2 text-sm font-black transition-all rounded-t-xl whitespace-nowrap ${tabActiva === "General" ? "border-b-2 border-primary text-primary bg-primary/5" : "text-gray-500 hover:bg-gray-100"}`}
               >
-                 Vista Global
+                Vista Global
               </button>
               {departamentos.map((d) => (
                 <button
@@ -600,7 +678,7 @@ export default function TicketsPage() {
               onClick={() => setTabActiva("Mios")}
               className={`px-4 py-2 text-sm font-black transition-all rounded-t-xl whitespace-nowrap border-b-2 border-primary text-primary bg-primary/5`}
             >
-               Mis Tickets Asignados
+              Mis Tickets Asignados
             </button>
           ) : (
             <>
@@ -714,7 +792,7 @@ export default function TicketsPage() {
                           </span>
                           {esNuevo && (
                             <span className="bg-amber-400 text-white text-[9px] font-black px-1.5 py-0.5 rounded-md animate-bounce shadow-sm">
-                               NUEVO
+                              NUEVO
                             </span>
                           )}
                         </div>
@@ -966,7 +1044,14 @@ export default function TicketsPage() {
                 Asignar a (Múltiple) *
               </Label>
 
-              <TicketAssignees usuarios={usuarios} value={nuevoTicket.asignadosIds} onChange={asignadosIds => setNuevoTicket(prev => ({ ...prev, asignadosIds }))} disabled={saving} />
+              <TicketAssignees
+                usuarios={usuarios}
+                value={nuevoTicket.asignadosIds}
+                onChange={(asignadosIds) =>
+                  setNuevoTicket((prev) => ({ ...prev, asignadosIds }))
+                }
+                disabled={saving}
+              />
             </div>
             <div className="space-y-2 border-t border-gray-100 pt-3">
               <Label className="text-[11px] font-bold text-gray-700 uppercase flex items-center gap-1">
@@ -1003,8 +1088,29 @@ export default function TicketsPage() {
               <Label className="text-[11px] font-bold text-gray-700 uppercase">
                 Mensaje Inicial (Instrucciones) y Adjuntos *
               </Label>
-              <textarea className="w-full h-24 rounded border border-gray-300 p-3 text-sm" placeholder="Escribe los detalles o pega una captura (Ctrl+V)..." value={nuevoTicket.mensajeInicial} onChange={e => setNuevoTicket({ ...nuevoTicket, mensajeInicial: e.target.value })} onPaste={e => pegarArchivosTicket(e, archivoNuevoTicket, setArchivoNuevoTicket)} />
-              <TicketAttachments archivos={archivoNuevoTicket} onChange={setArchivoNuevoTicket} disabled={saving} />
+              <textarea
+                className="w-full h-24 rounded border border-gray-300 p-3 text-sm"
+                placeholder="Escribe los detalles o pega una captura (Ctrl+V)..."
+                value={nuevoTicket.mensajeInicial}
+                onChange={(e) =>
+                  setNuevoTicket({
+                    ...nuevoTicket,
+                    mensajeInicial: e.target.value,
+                  })
+                }
+                onPaste={(e) =>
+                  pegarArchivosTicket(
+                    e,
+                    archivoNuevoTicket,
+                    setArchivoNuevoTicket,
+                  )
+                }
+              />
+              <TicketAttachments
+                archivos={archivoNuevoTicket}
+                onChange={setArchivoNuevoTicket}
+                disabled={saving}
+              />
             </div>
           </div>
           <DialogFooter className="mt-4 border-t border-gray-100 pt-4 flex flex-col sm:flex-row gap-2">

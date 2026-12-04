@@ -86,7 +86,9 @@ export async function POST(request: Request) {
       return forbiddenResponse();
     }
     const parsedDepartmentId =
-      departamentoId === null || departamentoId === "" || departamentoId === undefined
+      departamentoId === null ||
+      departamentoId === "" ||
+      departamentoId === undefined
         ? null
         : Number(departamentoId);
     if (
@@ -227,13 +229,15 @@ export async function PUT(request: Request) {
         select: { id: true, nombre: true },
       });
       if (!role) {
-        return NextResponse.json({ error: "Rol no encontrado" }, { status: 400 });
+        return NextResponse.json(
+          { error: "Rol no encontrado" },
+          { status: 400 },
+        );
       }
       if (
         session.rol !== "super_admin" &&
         (role.nombre === "super_admin" ||
-          (role.nombre === "administrador" &&
-            session.rol !== "administrador"))
+          (role.nombre === "administrador" && session.rol !== "administrador"))
       ) {
         return forbiddenResponse();
       }

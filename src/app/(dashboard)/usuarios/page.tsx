@@ -1,6 +1,9 @@
 "use client";
 
-import { Allowed, usePermissions } from "@/components/shared/PermissionsProvider";
+import {
+  Allowed,
+  usePermissions,
+} from "@/components/shared/PermissionsProvider";
 
 import React, { useState, useEffect } from "react";
 import {
@@ -83,7 +86,11 @@ export default function UsuariosPage() {
         fetch("/api/roles"),
         fetch("/api/departamentos"),
       ]);
-      const [users, roles, deptos] = await Promise.all([resUsers.json(), resRoles.json(), resDeptos.json()]);
+      const [users, roles, deptos] = await Promise.all([
+        resUsers.json(),
+        resRoles.json(),
+        resDeptos.json(),
+      ]);
       setUsuarios(Array.isArray(users) ? users : []);
       setRolesDinamicos(Array.isArray(roles) ? roles : []);
       setDepartamentos(Array.isArray(deptos) ? deptos : []);
@@ -253,23 +260,27 @@ export default function UsuariosPage() {
       {activeTab === "personal" && (
         <div className="animate-in fade-in duration-300">
           <div className="flex gap-3 justify-end mb-4">
-            <Allowed permission="configuracion:crear"><Button
-              variant="outline"
-              onClick={() => setModalDeptoOpen(true)}
-              className="font-bold border-gray-300 text-gray-700 shadow-sm"
-            >
-              <Briefcase size={16} className="mr-2" /> Áreas / Departamentos
-            </Button></Allowed>
+            <Allowed permission="configuracion:crear">
+              <Button
+                variant="outline"
+                onClick={() => setModalDeptoOpen(true)}
+                className="font-bold border-gray-300 text-gray-700 shadow-sm"
+              >
+                <Briefcase size={16} className="mr-2" /> Áreas / Departamentos
+              </Button>
+            </Allowed>
 
-            <Allowed permission="usuarios:crear"><Button
-              onClick={() => {
-                setFormUser(initialForm);
-                setModalOpen(true);
-              }}
-              className="bg-primary hover:bg-primary/90 text-white font-bold shadow-sm"
-            >
-              <Plus size={16} className="mr-1" /> Nuevo Usuario
-            </Button></Allowed>
+            <Allowed permission="usuarios:crear">
+              <Button
+                onClick={() => {
+                  setFormUser(initialForm);
+                  setModalOpen(true);
+                }}
+                className="bg-primary hover:bg-primary/90 text-white font-bold shadow-sm"
+              >
+                <Plus size={16} className="mr-1" /> Nuevo Usuario
+              </Button>
+            </Allowed>
           </div>
 
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
@@ -317,7 +328,7 @@ export default function UsuariosPage() {
                         >
                           {u.rolNombre.replace("_", " ")}
                         </Badge>
-                        
+
                         {/* Departamento */}
                         {u.departamento && (
                           <div className="text-[10px] text-gray-500 font-bold mt-1 uppercase flex items-center justify-center gap-1">
@@ -349,45 +360,54 @@ export default function UsuariosPage() {
                         )}
                       </TableCell>
                       <TableCell className="text-center">
-                        {(u.rolNombre !== "super_admin" || permissionSession?.rol === "super_admin") ? (
+                        {u.rolNombre !== "super_admin" ||
+                        permissionSession?.rol === "super_admin" ? (
                           <div className="flex justify-center gap-2">
-                            <Allowed permission="usuarios:editar"><Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                setFormUser({
-                                  ...u,
-                                  password: "",
-                                  rolId: u.rolId.toString(),
-                                  departamentoId:
-                                    u.departamentoId?.toString() || "",
-                                  esJefe: !!u.esJefe,
-                                });
-                                setModalOpen(true);
-                              }}
-                              className="h-8 w-8 p-0 text-gray-600"
-                            >
-                              <Edit3 size={16} />
-                            </Button></Allowed>
-                            <Allowed permission="usuarios:seguridad"><Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                handleToggleBloqueo(u.id, u.nombre, u.bloqueado)
-                              }
-                              className={`h-8 w-8 p-0 ${u.bloqueado ? "text-emerald-600 bg-emerald-50" : "text-amber-600 bg-amber-50"}`}
-                              title={
-                                u.bloqueado
-                                  ? "Desbloquear Cuenta"
-                                  : "Bloquear Cuenta"
-                              }
-                            >
-                              {u.bloqueado ? (
-                                <Unlock size={16} />
-                              ) : (
-                                <Lock size={16} />
-                              )}
-                            </Button></Allowed>
+                            <Allowed permission="usuarios:editar">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setFormUser({
+                                    ...u,
+                                    password: "",
+                                    rolId: u.rolId.toString(),
+                                    departamentoId:
+                                      u.departamentoId?.toString() || "",
+                                    esJefe: !!u.esJefe,
+                                  });
+                                  setModalOpen(true);
+                                }}
+                                className="h-8 w-8 p-0 text-gray-600"
+                              >
+                                <Edit3 size={16} />
+                              </Button>
+                            </Allowed>
+                            <Allowed permission="usuarios:seguridad">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                  handleToggleBloqueo(
+                                    u.id,
+                                    u.nombre,
+                                    u.bloqueado,
+                                  )
+                                }
+                                className={`h-8 w-8 p-0 ${u.bloqueado ? "text-emerald-600 bg-emerald-50" : "text-amber-600 bg-amber-50"}`}
+                                title={
+                                  u.bloqueado
+                                    ? "Desbloquear Cuenta"
+                                    : "Bloquear Cuenta"
+                                }
+                              >
+                                {u.bloqueado ? (
+                                  <Unlock size={16} />
+                                ) : (
+                                  <Lock size={16} />
+                                )}
+                              </Button>
+                            </Allowed>
                           </div>
                         ) : (
                           <div
@@ -467,14 +487,16 @@ export default function UsuariosPage() {
                 </div>
               </div>
 
-              <Allowed permission="configuracion:seguridad"><Button
-                onClick={handleGuardarConfigSeguridad}
-                disabled={savingSeguridad}
-                className="w-full bg-gray-900 hover:bg-black text-white font-bold h-11"
-              >
-                <Save size={16} className="mr-2" />{" "}
-                {savingSeguridad ? "Guardando..." : "Aplicar Seguridad"}
-              </Button></Allowed>
+              <Allowed permission="configuracion:seguridad">
+                <Button
+                  onClick={handleGuardarConfigSeguridad}
+                  disabled={savingSeguridad}
+                  className="w-full bg-gray-900 hover:bg-black text-white font-bold h-11"
+                >
+                  <Save size={16} className="mr-2" />{" "}
+                  {savingSeguridad ? "Guardando..." : "Aplicar Seguridad"}
+                </Button>
+              </Allowed>
             </div>
           </div>
 
@@ -751,7 +773,8 @@ export default function UsuariosPage() {
                   <option value="">Rol...</option>
                   {rolesDinamicos.map(
                     (r) =>
-                      (r.nombre !== "super_admin" || permissionSession?.rol === "super_admin") && (
+                      (r.nombre !== "super_admin" ||
+                        permissionSession?.rol === "super_admin") && (
                         <option key={r.id} value={r.id} className="uppercase">
                           {r.nombre.replace("_", " ")}
                         </option>

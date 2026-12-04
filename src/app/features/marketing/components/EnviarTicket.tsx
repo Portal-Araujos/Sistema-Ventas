@@ -97,7 +97,14 @@ export default function EnviarTicket({
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}
       {resultado && <p className="text-sm text-green-700">{resultado}</p>}
-      {ticketId !== null && <Link className="text-sm font-semibold text-primary underline" href={`/tickets?ticketId=${ticketId}`}>Abrir ticket</Link>}
+      {ticketId !== null && (
+        <Link
+          className="text-sm font-semibold text-primary underline"
+          href={`/tickets?ticketId=${ticketId}`}
+        >
+          Abrir ticket
+        </Link>
+      )}
     </section>
   );
 }

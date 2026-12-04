@@ -49,7 +49,4 @@ export type OrdenMarketing = {
 };
 
 export type AccionAuditoriaMarketing =
-  | "CARGA_SUBIDA"
-  | "CARGA_ELIMINADA"
-  | "MANTENIMIENTO"
-  | "ENVIO_TICKET";
+  "CARGA_SUBIDA" | "CARGA_ELIMINADA" | "MANTENIMIENTO" | "ENVIO_TICKET";

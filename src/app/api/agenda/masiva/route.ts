@@ -5,7 +5,6 @@ import { cookies } from "next/headers";
 import prisma from "@/lib/prisma";
 import { enviarPushNotificaciones } from "@/lib/push";
 
-
 export async function POST(request: Request) {
   try {
     const cookieStore = await cookies();
@@ -16,11 +15,15 @@ export async function POST(request: Request) {
     const { payload } = await jwtVerify(token, getJwtSecret());
     const userRol = payload.rol as string;
     const userPermisos = (payload.permisos as string[]) || [];
-    const tienePermiso = userRol === "super_admin" || userPermisos.includes("agenda:asignar");
+    const tienePermiso =
+      userRol === "super_admin" || userPermisos.includes("agenda:asignar");
 
     if (!tienePermiso) {
       return NextResponse.json(
-        { error: "No tienes permisos para realizar asignaciones masivas o armar rutas." },
+        {
+          error:
+            "No tienes permisos para realizar asignaciones masivas o armar rutas.",
+        },
         { status: 403 },
       );
     }
@@ -109,12 +112,19 @@ export async function POST(request: Request) {
     });
     if (result.count > 0 && vendedorId !== payload.id) {
       try {
-      const aviso = await prisma.notificacion.create({ data: {
-        titulo: "Visitas asignadas", mensaje: `Se asignaron ${result.count} visita(s) para el ${fechaProgramada}.`,
-        tipoModulo: "AGENDA", usuarioDestinoId: vendedorId, urlDestino: "/agenda",
-      } });
-      await enviarPushNotificaciones([aviso.id]);
-      } catch (error) { console.error("No se pudo generar el aviso de agenda masiva", error); }
+        const aviso = await prisma.notificacion.create({
+          data: {
+            titulo: "Visitas asignadas",
+            mensaje: `Se asignaron ${result.count} visita(s) para el ${fechaProgramada}.`,
+            tipoModulo: "AGENDA",
+            usuarioDestinoId: vendedorId,
+            urlDestino: "/agenda",
+          },
+        });
+        await enviarPushNotificaciones([aviso.id]);
+      } catch (error) {
+        console.error("No se pudo generar el aviso de agenda masiva", error);
+      }
     }
     return NextResponse.json(
       { success: true, creadas: result.count },

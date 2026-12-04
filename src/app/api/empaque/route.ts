@@ -5,7 +5,6 @@ import { enviarPushNotificaciones } from "@/lib/push";
 import { jwtVerify } from "jose";
 import { cookies } from "next/headers";
 
-
 export async function GET(request: Request) {
   try {
     const cookieStore = await cookies();

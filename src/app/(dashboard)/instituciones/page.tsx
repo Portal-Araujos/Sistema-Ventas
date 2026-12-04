@@ -22,9 +22,10 @@ const estadoInicialFiltros: FiltrosAvanzadosState = {
 
 export default function InstitucionesPage() {
   const [refreshKey, setRefreshKey] = useState(0);
-  const [filtros, setFiltros] = useState<FiltrosAvanzadosState>(estadoInicialFiltros);
+  const [filtros, setFiltros] =
+    useState<FiltrosAvanzadosState>(estadoInicialFiltros);
   const [userRol, setUserRol] = useState("vendedor");
-  const [userPermisos, setUserPermisos] = useState<string[]>([]); 
+  const [userPermisos, setUserPermisos] = useState<string[]>([]);
 
   useEffect(() => {
     fetch("/api/catalogos")
@@ -37,7 +38,10 @@ export default function InstitucionesPage() {
 
   const handleRefresh = () => setRefreshKey((prev) => prev + 1);
   const handleResetFiltros = () => setFiltros(estadoInicialFiltros);
-  const puedeCrear = userRol === "super_admin" || userRol === "administrador" || userPermisos.includes("instituciones:crear");
+  const puedeCrear =
+    userRol === "super_admin" ||
+    userRol === "administrador" ||
+    userPermisos.includes("instituciones:crear");
 
   return (
     <div className="p-4 md:p-8 flex flex-col gap-6">

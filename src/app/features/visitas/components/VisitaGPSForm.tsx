@@ -586,7 +586,16 @@ export default function VisitaGPSForm({
               <Label className="text-xs font-bold">
                 Resumen de Acuerdos / Novedades
               </Label>
-              {open && <DictationTextarea value={formData.resumenAcuerdos} onChange={resumenAcuerdos => setFormData(prev => ({ ...prev, resumenAcuerdos }))} active={open} voice={isLibre} />}
+              {open && (
+                <DictationTextarea
+                  value={formData.resumenAcuerdos}
+                  onChange={(resumenAcuerdos) =>
+                    setFormData((prev) => ({ ...prev, resumenAcuerdos }))
+                  }
+                  active={open}
+                  voice={isLibre}
+                />
+              )}
             </div>
             <div className="bg-amber-50 border border-amber-100 p-3 rounded-xl">
               <Label className="text-xs font-bold text-amber-800 flex items-center gap-1">
@@ -725,6 +734,7 @@ export default function VisitaGPSForm({
                             {isExpanded && (
                               <div className="p-4 pt-4 border-t border-emerald-100 bg-emerald-50/10">
                                 <ContratoVentaForm
+                                  permitirBilletes
                                   data={venta}
                                   catalogos={{
                                     tiposCobro,

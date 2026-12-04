@@ -1,6 +1,9 @@
 "use client";
 
-import { Allowed, usePermissions } from "@/components/shared/PermissionsProvider";
+import {
+  Allowed,
+  usePermissions,
+} from "@/components/shared/PermissionsProvider";
 
 import React, { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
@@ -86,7 +89,9 @@ export default function VisitasPage() {
       const fetchPromises = [fetch(`/api/visitas?${params.toString()}`)];
       if (!catalogos) fetchPromises.push(fetch("/api/catalogos"));
       if (instituciones.length === 0)
-        fetchPromises.push(fetch("/api/instituciones?selector=visitas&limit=500"));
+        fetchPromises.push(
+          fetch("/api/instituciones?selector=visitas&limit=500"),
+        );
       if (vendedores.length === 0)
         fetchPromises.push(fetch("/api/usuarios/vendedores"));
 
@@ -237,12 +242,14 @@ export default function VisitasPage() {
             de ventas generados.
           </p>
         </div>
-        <Allowed permission="visitas:exportar"><Button
-          onClick={handleExportExcel}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md"
-        >
-          <Download size={18} className="mr-2" /> Descargar Todo a Excel
-        </Button></Allowed>
+        <Allowed permission="visitas:exportar">
+          <Button
+            onClick={handleExportExcel}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md"
+          >
+            <Download size={18} className="mr-2" /> Descargar Todo a Excel
+          </Button>
+        </Allowed>
       </div>
 
       <div className="bg-card p-4 rounded-xl border border-border shadow-sm flex flex-wrap items-end gap-3">
@@ -434,25 +441,27 @@ export default function VisitasPage() {
                   {/* 🔥 BOTÓN CANDADO PARA ADMINISTRADORES 🔥 */}
                   {can("visitas:autorizar_fecha") && (
                     <TableCell className="text-center align-middle">
-                      <Allowed permission="visitas:autorizar_fecha"><Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() =>
-                          handleToggleCandado(v.id, v.edicionFechaHabilitada)
-                        }
-                        title={
-                          v.edicionFechaHabilitada
-                            ? "Bloquear edición"
-                            : "Habilitar corrección de fecha al vendedor"
-                        }
-                        className={`h-9 w-9 rounded-xl transition-all ${v.edicionFechaHabilitada ? "text-amber-600 bg-amber-100 hover:bg-amber-200 border border-amber-300" : "text-gray-400 hover:bg-gray-100"}`}
-                      >
-                        {v.edicionFechaHabilitada ? (
-                          <Unlock size={18} />
-                        ) : (
-                          <Lock size={18} />
-                        )}
-                      </Button></Allowed>
+                      <Allowed permission="visitas:autorizar_fecha">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() =>
+                            handleToggleCandado(v.id, v.edicionFechaHabilitada)
+                          }
+                          title={
+                            v.edicionFechaHabilitada
+                              ? "Bloquear edición"
+                              : "Habilitar corrección de fecha al vendedor"
+                          }
+                          className={`h-9 w-9 rounded-xl transition-all ${v.edicionFechaHabilitada ? "text-amber-600 bg-amber-100 hover:bg-amber-200 border border-amber-300" : "text-gray-400 hover:bg-gray-100"}`}
+                        >
+                          {v.edicionFechaHabilitada ? (
+                            <Unlock size={18} />
+                          ) : (
+                            <Lock size={18} />
+                          )}
+                        </Button>
+                      </Allowed>
                     </TableCell>
                   )}
 

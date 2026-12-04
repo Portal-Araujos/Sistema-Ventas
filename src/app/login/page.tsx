@@ -52,7 +52,9 @@ function LoginForm() {
 
       // Limpiamos la URL para que el mensaje no se quede pegado si el usuario recarga la página
       const destino = searchParams.get("next");
-      router.replace(destino ? `/login?next=${encodeURIComponent(destino)}` : "/login");
+      router.replace(
+        destino ? `/login?next=${encodeURIComponent(destino)}` : "/login",
+      );
     }
   }, [searchParams, router]);
 
@@ -92,7 +94,8 @@ function LoginForm() {
     if (tienePermiso(["sku", "catalogo", "codigo"]))
       return "/configuraciones/skus";
     if (tienePermiso(["configuracion"])) return "/configuraciones";
-    if (tienePermiso(["marketing:administrar"])) return "/marketing/administracion";
+    if (tienePermiso(["marketing:administrar"]))
+      return "/marketing/administracion";
     if (tienePermiso(["marketing"])) return "/marketing";
 
     if (modulosStr[0]) {
@@ -127,7 +130,13 @@ function LoginForm() {
 
       // 🚀 Usamos el Smart Redirect con los permisos extraídos
       const next = searchParams.get("next");
-      const rutaDestino = next && next.startsWith("/") && !next.startsWith("//") && !next.includes("\\") ? next : getRedirectUrl(data.rol, data.permisos || []);
+      const rutaDestino =
+        next &&
+        next.startsWith("/") &&
+        !next.startsWith("//") &&
+        !next.includes("\\")
+          ? next
+          : getRedirectUrl(data.rol, data.permisos || []);
       router.push(rutaDestino);
     } catch (err: any) {
       setError(err.message);

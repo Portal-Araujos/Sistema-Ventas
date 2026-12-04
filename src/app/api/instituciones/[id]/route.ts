@@ -22,8 +22,7 @@ export async function GET(
     const where: {
       id: string;
       OR?: Array<
-        | { vendedorId: string }
-        | { visitas: { some: { usuarioId: string } } }
+        { vendedorId: string } | { visitas: { some: { usuarioId: string } } }
       >;
     } = { id };
     if (session.rol === "vendedor") {
@@ -145,16 +144,17 @@ export async function PUT(
     ) {
       return forbiddenResponse();
     }
-    const vendedorValido = isAdministrator(session) && vendedorId
-      ? await prisma.usuario.findFirst({
-          where: {
-            id: vendedorId,
-            activo: true,
-            rol: { nombre: "vendedor" },
-          },
-          select: { id: true },
-        })
-      : null;
+    const vendedorValido =
+      isAdministrator(session) && vendedorId
+        ? await prisma.usuario.findFirst({
+            where: {
+              id: vendedorId,
+              activo: true,
+              rol: { nombre: "vendedor" },
+            },
+            select: { id: true },
+          })
+        : null;
     if (isAdministrator(session) && vendedorId && !vendedorValido) {
       return NextResponse.json(
         { error: "Vendedor no encontrado" },
@@ -193,7 +193,7 @@ export async function PUT(
         modalidadId: modalidadId ? parseInt(modalidadId) : null,
         accesoEdificioId: accesoEdificioId ? parseInt(accesoEdificioId) : null,
         vendedorId: isAdministrator(session)
-          ? vendedorValido?.id ?? null
+          ? (vendedorValido?.id ?? null)
           : session.id,
       },
     });

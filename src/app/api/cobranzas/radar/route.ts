@@ -12,7 +12,6 @@ import {
   storeTicketAttachment,
 } from "@/lib/ticket-uploads";
 
-
 export async function GET(request: Request) {
   try {
     const session = await getApiSession();
@@ -113,7 +112,10 @@ export async function POST(request: Request) {
     const instrucciones = data.get("instrucciones") as string;
     const fileEntry = data.get("file");
     if (fileEntry !== null && !(fileEntry instanceof File)) {
-      return NextResponse.json({ error: "Archivo adjunto inválido" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Archivo adjunto inválido" },
+        { status: 400 },
+      );
     }
     const file = fileEntry instanceof File ? fileEntry : null;
     if (
@@ -215,12 +217,19 @@ export async function POST(request: Request) {
 
     if (assignedSeller.id !== userId) {
       try {
-      const aviso = await prisma.notificacion.create({ data: {
-        titulo: "Gestión de cobro asignada", mensaje: `${nuevoTicket.codigo}: ${nuevoTicket.asunto}`,
-        tipoModulo: "TICKETS", usuarioDestinoId: assignedSeller.id, urlDestino: `/tickets?ticketId=${nuevoTicket.id}`,
-      } });
-      await enviarPushNotificaciones([aviso.id]);
-      } catch (error) { console.error("No se pudo generar el aviso de cobranza", error); }
+        const aviso = await prisma.notificacion.create({
+          data: {
+            titulo: "Gestión de cobro asignada",
+            mensaje: `${nuevoTicket.codigo}: ${nuevoTicket.asunto}`,
+            tipoModulo: "TICKETS",
+            usuarioDestinoId: assignedSeller.id,
+            urlDestino: `/tickets?ticketId=${nuevoTicket.id}`,
+          },
+        });
+        await enviarPushNotificaciones([aviso.id]);
+      } catch (error) {
+        console.error("No se pudo generar el aviso de cobranza", error);
+      }
     }
 
     return NextResponse.json({ success: true, ticket: nuevoTicket });

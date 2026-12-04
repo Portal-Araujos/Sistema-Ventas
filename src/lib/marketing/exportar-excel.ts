@@ -101,9 +101,7 @@ function escribirTabla({
   ajustarColumnas(hoja, columnas, filas);
 }
 
-export function columnasValidas(
-  columnas: string[],
-): ColumnaSemaforo[] {
+export function columnasValidas(columnas: string[]): ColumnaSemaforo[] {
   const permitidas = columnas.filter((columna): columna is ColumnaSemaforo =>
     (COLUMNAS_SEMAFORO as readonly string[]).includes(columna),
   );
@@ -127,7 +125,9 @@ export function libroDocumentos({
     views: [{ state: "frozen", ySplit: 1 }],
   });
   const filas = documentos.map((documento) =>
-    columnas.map((columna) => String(documento[CAMPO_POR_COLUMNA[columna]] ?? "")),
+    columnas.map((columna) =>
+      String(documento[CAMPO_POR_COLUMNA[columna]] ?? ""),
+    ),
   );
 
   escribirTabla({
@@ -271,14 +271,23 @@ export function libroEnvios({
     cliente.ticketCodigo || "—",
     cliente.enviado ? formatearFecha(cliente.fechaEnvio) : "—",
     cliente.vendedorNombre || "—",
-    cliente.enviado ? (cliente.contratoNuevo ? `Sí: ${cliente.contratoNuevo}` : "No encontrado") : "—",
+    cliente.enviado
+      ? cliente.contratoNuevo
+        ? `Sí: ${cliente.contratoNuevo}`
+        : "No encontrado"
+      : "—",
   ]);
-  const indices = columnas?.length ? columnasClientes.map((columna, indice) => columnas.includes(columna) ? indice : -1).filter((indice) => indice >= 0) : columnasClientes.map((_, indice) => indice);
+  const indices = columnas?.length
+    ? columnasClientes
+        .map((columna, indice) => (columnas.includes(columna) ? indice : -1))
+        .filter((indice) => indice >= 0)
+    : columnasClientes.map((_, indice) => indice);
   escribirTabla({
     hoja: hojaClientes,
     columnas: indices.map((indice) => columnasClientes[indice]),
     filas: filasClientes.map((fila) => indices.map((indice) => fila[indice])),
-    rellenoPorFila: (_, indice) => candidatos[indice].enviado ? RELLENO_ENVIADO : RELLENO_PENDIENTE,
+    rellenoPorFila: (_, indice) =>
+      candidatos[indice].enviado ? RELLENO_ENVIADO : RELLENO_PENDIENTE,
   });
 
   const hojaVendedores = libro.addWorksheet("Enviados por vendedor");

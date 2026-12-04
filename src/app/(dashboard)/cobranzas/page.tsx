@@ -1,6 +1,9 @@
 "use client";
 
-import { Allowed, usePermissions } from "@/components/shared/PermissionsProvider";
+import {
+  Allowed,
+  usePermissions,
+} from "@/components/shared/PermissionsProvider";
 
 import React, { useState, useEffect } from "react";
 import {
@@ -355,16 +358,18 @@ export default function RadarCobranzasPage() {
                       )}
                     </TableCell>
                     <TableCell className="text-center">
-                      <Allowed permission="cobranzas:crear_ticket"><Button
-                        size="sm"
-                        onClick={() => {
-                          setInstSeleccionada(inst);
-                          setModalOpen(true);
-                        }}
-                        className="bg-slate-800 hover:bg-slate-900 text-white font-bold h-8"
-                      >
-                        <Plus size={14} className="mr-1" /> Asignar Cobro
-                      </Button></Allowed>
+                      <Allowed permission="cobranzas:crear_ticket">
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setInstSeleccionada(inst);
+                            setModalOpen(true);
+                          }}
+                          className="bg-slate-800 hover:bg-slate-900 text-white font-bold h-8"
+                        >
+                          <Plus size={14} className="mr-1" /> Asignar Cobro
+                        </Button>
+                      </Allowed>
                     </TableCell>
                   </TableRow>
                 ))

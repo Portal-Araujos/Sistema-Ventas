@@ -6,11 +6,7 @@ import {
   hasPermission,
   unauthorizedResponse,
 } from "@/lib/api-auth";
-import {
-  aISO,
-  etiquetaCarga,
-  fechaCorteDeCarga,
-} from "@/lib/marketing";
+import { aISO, etiquetaCarga, fechaCorteDeCarga } from "@/lib/marketing";
 
 function parsearDetalles(valor: string | null): Record<string, unknown> | null {
   if (!valor) return null;
@@ -28,7 +24,8 @@ function parsearDetalles(valor: string | null): Record<string, unknown> | null {
 export async function GET() {
   const session = await getApiSession();
   if (!session) return unauthorizedResponse();
-  if (!hasPermission(session, "marketing:administrar")) return forbiddenResponse();
+  if (!hasPermission(session, "marketing:administrar"))
+    return forbiddenResponse();
 
   try {
     const cargas = await prisma.marketingCarga.findMany({
@@ -99,8 +96,7 @@ export async function GET() {
           createdAt: carga.createdAt.toISOString(),
           creadoPor: carga.creadoPor.nombre,
           semana: etiquetaCarga(carga),
-          fechaCorte:
-            guardado?.fechaCorte ?? aISO(fechaCorteDeCarga(carga)),
+          fechaCorte: guardado?.fechaCorte ?? aISO(fechaCorteDeCarga(carga)),
           identificacionesUnicas: guardado?.identificacionesUnicas ?? null,
         };
       }),

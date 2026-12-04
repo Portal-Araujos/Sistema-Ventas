@@ -182,8 +182,9 @@ export default function FichaTecnicaPage({
 
   // 🔥 Separamos Editar de Eliminar
   const isSysAdmin = userRol === "super_admin" || userRol === "administrador";
-  
-  const puedeEditar = isSysAdmin || userPermisos.includes("instituciones:editar");
+
+  const puedeEditar =
+    isSysAdmin || userPermisos.includes("instituciones:editar");
   const puedeEliminar = isSysAdmin; // Por seguridad, solo Super Admins borran historiales
 
   if (loading)
@@ -199,7 +200,7 @@ export default function FichaTecnicaPage({
       </div>
     );
 
-  //  FILTRO INTELIGENTE: Ignorar "Asignación Masiva" en el historial 
+  //  FILTRO INTELIGENTE: Ignorar "Asignación Masiva" en el historial
   const historial: any[] = [];
 
   if (inst.visitas) {
@@ -251,12 +252,20 @@ export default function FichaTecnicaPage({
         </Button>
         <div className="flex gap-2">
           {puedeEditar && (
-            <Button variant="outline" onClick={handleOpenEdit} className="text-blue-600 border-blue-200 hover:bg-blue-50 flex items-center gap-1.5 font-bold">
+            <Button
+              variant="outline"
+              onClick={handleOpenEdit}
+              className="text-blue-600 border-blue-200 hover:bg-blue-50 flex items-center gap-1.5 font-bold"
+            >
               <Pencil size={16} /> Editar Escuela
             </Button>
           )}
           {puedeEliminar && (
-            <Button variant="outline" onClick={handleEliminar} className="text-primary border-primary/20 hover:bg-primary/5 flex items-center gap-1.5 font-bold">
+            <Button
+              variant="outline"
+              onClick={handleEliminar}
+              className="text-primary border-primary/20 hover:bg-primary/5 flex items-center gap-1.5 font-bold"
+            >
               <Trash2 size={16} /> Eliminar
             </Button>
           )}

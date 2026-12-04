@@ -3,7 +3,21 @@ import type { ClienteCartera } from "./types";
 
 export type MotivoEnvio = "REVENTA" | "SIN CONTRATO";
 
-export const COLUMNAS_ENVIOS = ["Identificación", "Nombre Cliente", "Motivo", "Categoría", "Ubicación", "Vendedor", "Móvil", "Fecha Vence", "Estado", "Ticket", "Fecha envío", "Vendedor asignado", "Contrato nuevo"] as const;
+export const COLUMNAS_ENVIOS = [
+  "Identificación",
+  "Nombre Cliente",
+  "Motivo",
+  "Categoría",
+  "Ubicación",
+  "Vendedor",
+  "Móvil",
+  "Fecha Vence",
+  "Estado",
+  "Ticket",
+  "Fecha envío",
+  "Vendedor asignado",
+  "Contrato nuevo",
+] as const;
 
 export type EstadoFiltroEnvio = "todos" | "pendientes" | "enviados";
 export type OrdenUbicacion = "asc" | "desc";
@@ -201,7 +215,10 @@ export function construirCandidatos(
 ): CandidatoEnvio[] {
   const representantes = new Map<string, ClienteCartera>();
   for (const documento of analisis.sinContrato) {
-    representantes.set(claveIdentificacion(documento.identificacion), documento);
+    representantes.set(
+      claveIdentificacion(documento.identificacion),
+      documento,
+    );
   }
   for (const documento of analisis.documentos) {
     const clave = claveIdentificacion(documento.identificacion);
@@ -214,9 +231,9 @@ export function construirCandidatos(
 
   const reventa = new Set(analisis.idsReventa);
   const sinContrato = new Set(
-    analisis.sinContrato.filter((documento) => !documento.motivoBloqueoReventa).map((documento) =>
-      claveIdentificacion(documento.identificacion),
-    ),
+    analisis.sinContrato
+      .filter((documento) => !documento.motivoBloqueoReventa)
+      .map((documento) => claveIdentificacion(documento.identificacion)),
   );
   const claves = new Set<string>([...reventa, ...sinContrato]);
   for (const clave of estados.keys()) {

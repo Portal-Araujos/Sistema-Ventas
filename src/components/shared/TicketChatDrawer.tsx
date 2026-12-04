@@ -1,8 +1,13 @@
 "use client";
 
-import { usePermissions, Allowed } from "@/components/shared/PermissionsProvider";
+import {
+  usePermissions,
+  Allowed,
+} from "@/components/shared/PermissionsProvider";
 import { ArrowLeft } from "lucide-react";
-import TicketAttachments, { pegarArchivosTicket } from "@/components/shared/TicketAttachments";
+import TicketAttachments, {
+  pegarArchivosTicket,
+} from "@/components/shared/TicketAttachments";
 import React, { useState, useEffect, useRef } from "react";
 import {
   X,
@@ -16,7 +21,8 @@ import {
   Image as ImageIcon,
   Trash2,
   Download,
-  Mic, Square
+  Mic,
+  Square,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -60,7 +66,9 @@ export default function TicketChatDrawer({
   const [mensaje, setMensaje] = useState("");
   const [archivoAdjunto, setArchivoAdjunto] = useState<File[]>([]);
   const [motivoReapertura, setMotivoReapertura] = useState("");
-  const [mensajesExpandidos, setMensajesExpandidos] = useState<Set<number>>(new Set());
+  const [mensajesExpandidos, setMensajesExpandidos] = useState<Set<number>>(
+    new Set(),
+  );
   const mensajesEndRef = useRef<HTMLDivElement>(null);
 
   const alternarMensaje = (indice: number) => {
@@ -84,7 +92,9 @@ export default function TicketChatDrawer({
       setIsRecording(false);
     } else {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+        });
         const mediaRecorder = new MediaRecorder(stream);
         mediaRecorderRef.current = mediaRecorder;
         audioChunksRef.current = [];
@@ -94,10 +104,16 @@ export default function TicketChatDrawer({
         };
 
         mediaRecorder.onstop = () => {
-          const audioBlob = new Blob(audioChunksRef.current, { type: "audio/webm" });
-          const audioFile = new File([audioBlob], "nota_de_voz.webm", { type: "audio/webm" });
-          setArchivoAdjunto(prev => prev.length < 10 ? [...prev, audioFile] : prev);
-          stream.getTracks().forEach(track => track.stop());
+          const audioBlob = new Blob(audioChunksRef.current, {
+            type: "audio/webm",
+          });
+          const audioFile = new File([audioBlob], "nota_de_voz.webm", {
+            type: "audio/webm",
+          });
+          setArchivoAdjunto((prev) =>
+            prev.length < 10 ? [...prev, audioFile] : prev,
+          );
+          stream.getTracks().forEach((track) => track.stop());
         };
 
         mediaRecorder.start();
@@ -114,8 +130,13 @@ export default function TicketChatDrawer({
     try {
       const res = await fetch(`/api/tickets?id=${ticketId}`);
       const data = await res.json();
-      if (!res.ok) { setLoadError(data.error || "No se pudo abrir el ticket"); setTicket(null); return; }
-      setLoadError(""); setTicket(data);
+      if (!res.ok) {
+        setLoadError(data.error || "No se pudo abrir el ticket");
+        setTicket(null);
+        return;
+      }
+      setLoadError("");
+      setTicket(data);
       setTimeout(
         () => mensajesEndRef.current?.scrollIntoView({ behavior: "smooth" }),
         200,
@@ -139,7 +160,7 @@ export default function TicketChatDrawer({
   }, [isOpen, ticketId]);
   const enviarMensaje = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    
+
     // Si no hay texto Y TAMPOCO hay archivo, no hace nada.
     if (!mensaje.trim() && !archivoAdjunto.length) return;
 
@@ -148,15 +169,17 @@ export default function TicketChatDrawer({
       const formData = new FormData();
       formData.append("accion", "enviarMensaje");
       formData.append("ticketId", String(ticketId));
-      
+
       // 🔥 ESTO ES LO NUEVO: Generar un texto automático si está vacío 🔥
-      const textoFinal = mensaje.trim() 
-        ? mensaje 
-        : (archivoAdjunto[0]?.type.startsWith("audio/") ? "🎵 Nota de voz" : "📎 Archivo adjunto");
-        
+      const textoFinal = mensaje.trim()
+        ? mensaje
+        : archivoAdjunto[0]?.type.startsWith("audio/")
+          ? "🎵 Nota de voz"
+          : "📎 Archivo adjunto";
+
       formData.append("contenido", textoFinal);
-      
-      archivoAdjunto.forEach(file => formData.append("file", file));
+
+      archivoAdjunto.forEach((file) => formData.append("file", file));
 
       const res = await fetch("/api/tickets", {
         method: "POST",
@@ -168,7 +191,9 @@ export default function TicketChatDrawer({
         setArchivoAdjunto([]);
         await cargarTicket();
       } else {
-        alert("Error del servidor. Revisa si el formato de archivo está permitido.");
+        alert(
+          "Error del servidor. Revisa si el formato de archivo está permitido.",
+        );
       }
     } catch (error) {
       alert("Error al enviar mensaje.");
@@ -266,7 +291,16 @@ export default function TicketChatDrawer({
               {ticket?.asunto}
             </p>
           </div>
-          <button type="button" className="mr-2 inline-flex items-center gap-1 text-xs text-blue-700" onClick={() => { if (window.location.pathname === "/tickets") onClose(); else window.location.assign("/tickets"); }}><ArrowLeft size={14} /> Volver al listado</button>
+          <button
+            type="button"
+            className="mr-2 inline-flex items-center gap-1 text-xs text-blue-700"
+            onClick={() => {
+              if (window.location.pathname === "/tickets") onClose();
+              else window.location.assign("/tickets");
+            }}
+          >
+            <ArrowLeft size={14} /> Volver al listado
+          </button>
           <button
             onClick={onClose}
             className="p-2 bg-gray-100 text-gray-500 hover:bg-red-50 hover:text-red-600 rounded-full transition-colors"
@@ -275,7 +309,14 @@ export default function TicketChatDrawer({
           </button>
         </div>
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {loadError && <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-700">{loadError}</p>}
+          {loadError && (
+            <p
+              role="alert"
+              className="rounded bg-red-50 p-3 text-sm text-red-700"
+            >
+              {loadError}
+            </p>
+          )}
           {!ticket ? (
             <div className="text-center text-gray-400 text-xs mt-10 animate-pulse font-bold">
               Cargando hilo de conversación...
@@ -292,7 +333,10 @@ export default function TicketChatDrawer({
                     ? [...partes.cabecera, ...partes.clientes]
                     : [...partes.cabecera, ...partes.clientes.slice(0, 3)];
                   return (
-                    <div key={idx} className="my-4 w-full max-w-[85%] mx-auto rounded-lg border border-gray-300 bg-gray-100 px-3 py-2 text-gray-700 shadow-inner">
+                    <div
+                      key={idx}
+                      className="my-4 w-full max-w-[85%] mx-auto rounded-lg border border-gray-300 bg-gray-100 px-3 py-2 text-gray-700 shadow-inner"
+                    >
                       <p className="whitespace-pre-wrap text-xs">
                         {lineasVisibles.join("\n")}
                       </p>
@@ -353,7 +397,11 @@ export default function TicketChatDrawer({
                     {msg.adjuntoUrl && (
                       <div className="mt-2 border-t border-white/20 pt-2 relative group">
                         {msg.adjuntoTipo?.includes("audio") ? (
-                          <audio controls src={msg.adjuntoUrl} className="max-w-full h-10" />
+                          <audio
+                            controls
+                            src={msg.adjuntoUrl}
+                            className="max-w-full h-10"
+                          />
                         ) : isImage ? (
                           <div className="relative inline-block">
                             <a
@@ -440,9 +488,13 @@ export default function TicketChatDrawer({
                         </div>
                       )}
                   </div>
-                  {isMe && !msg.esSistema && <span className="text-[10px] text-gray-500 mt-1 px-1">
-                    {msg.lecturas?.length ? `Leído por ${msg.lecturas.map((lectura: { usuario: { nombre: string } }) => lectura.usuario.nombre).join(", ")}` : "Sin leer"}
-                  </span>}
+                  {isMe && !msg.esSistema && (
+                    <span className="text-[10px] text-gray-500 mt-1 px-1">
+                      {msg.lecturas?.length
+                        ? `Leído por ${msg.lecturas.map((lectura: { usuario: { nombre: string } }) => lectura.usuario.nombre).join(", ")}`
+                        : "Sin leer"}
+                    </span>
+                  )}
                 </div>
               );
             })
@@ -451,15 +503,27 @@ export default function TicketChatDrawer({
         </div>
         <div className="bg-white border-t border-gray-200 p-3 z-10">
           {ticket?.estado !== "Cerrado" && can("tickets:responder") ? (
-            <form 
-              onSubmit={enviarMensaje} 
+            <form
+              onSubmit={enviarMensaje}
               className="flex flex-wrap gap-2 items-end"
-              onPaste={e => pegarArchivosTicket(e, archivoAdjunto, setArchivoAdjunto)}
+              onPaste={(e) =>
+                pegarArchivosTicket(e, archivoAdjunto, setArchivoAdjunto)
+              }
             >
-              <div className="w-full"><TicketAttachments archivos={archivoAdjunto} onChange={setArchivoAdjunto} disabled={loading || isRecording} /></div>
+              <div className="w-full">
+                <TicketAttachments
+                  archivos={archivoAdjunto}
+                  onChange={setArchivoAdjunto}
+                  disabled={loading || isRecording}
+                />
+              </div>
               <textarea
                 className="flex-1 max-h-24 min-h-40px text-sm p-2 bg-gray-50 border border-gray-200 rounded-xl resize-none outline-none focus:border-primary focus:ring-1 focus:ring-primary/20"
-                placeholder={isRecording ? "Grabando audio... (Clic al cuadrado rojo para detener)" : "Escribe o arrastra una imagen/PDF..."}
+                placeholder={
+                  isRecording
+                    ? "Grabando audio... (Clic al cuadrado rojo para detener)"
+                    : "Escribe o arrastra una imagen/PDF..."
+                }
                 value={mensaje}
                 onChange={(e) => setMensaje(e.target.value)}
                 disabled={loading || isRecording}
@@ -469,14 +533,22 @@ export default function TicketChatDrawer({
               <Button
                 type="button"
                 onClick={toggleRecording}
-                className={`rounded-full p-2 h-10 w-10 shrink-0 flex items-center justify-center shadow-md transition-all ${isRecording ? 'bg-red-500 hover:bg-red-600 text-white animate-pulse' : 'bg-gray-100 hover:bg-gray-200 text-gray-600'}`}
+                className={`rounded-full p-2 h-10 w-10 shrink-0 flex items-center justify-center shadow-md transition-all ${isRecording ? "bg-red-500 hover:bg-red-600 text-white animate-pulse" : "bg-gray-100 hover:bg-gray-200 text-gray-600"}`}
               >
-                {isRecording ? <Square size={16} fill="currentColor" /> : <Mic size={18} />}
+                {isRecording ? (
+                  <Square size={16} fill="currentColor" />
+                ) : (
+                  <Mic size={18} />
+                )}
               </Button>
 
               <Button
                 type="submit"
-                disabled={loading || isRecording || (!mensaje.trim() && !archivoAdjunto.length)}
+                disabled={
+                  loading ||
+                  isRecording ||
+                  (!mensaje.trim() && !archivoAdjunto.length)
+                }
                 className="bg-primary hover:bg-primary/90 text-white rounded-full p-2 h-10 w-10 shrink-0 flex items-center justify-center shadow-md"
               >
                 <Send size={18} className="ml-1" />
@@ -496,16 +568,18 @@ export default function TicketChatDrawer({
                     value={motivoReapertura}
                     onChange={(e) => setMotivoReapertura(e.target.value)}
                   />
-                  <Allowed permission="tickets:reabrir"><Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => cambiarEstado("Re-Abierto")}
-                    disabled={loading}
-                    className="w-full text-xs font-bold text-red-600 border-red-200 hover:bg-red-50"
-                  >
-                    <RefreshCw size={14} className="mr-1" /> Forzar Reapertura
-                    de Ticket
-                  </Button></Allowed>
+                  <Allowed permission="tickets:reabrir">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => cambiarEstado("Re-Abierto")}
+                      disabled={loading}
+                      className="w-full text-xs font-bold text-red-600 border-red-200 hover:bg-red-50"
+                    >
+                      <RefreshCw size={14} className="mr-1" /> Forzar Reapertura
+                      de Ticket
+                    </Button>
+                  </Allowed>
                 </div>
               )}
             </div>
@@ -514,24 +588,28 @@ export default function TicketChatDrawer({
           {/* 🔥 1. BOTONES CUANDO EL TICKET ESTÁ ACTIVO 🔥 */}
           {ticket?.estado !== "Cerrado" && ticket?.estado !== "Resuelto" && (
             <div className="mt-3 flex justify-between gap-2 border-t border-gray-100 pt-3">
-              <Allowed permission="tickets:resolver"><Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => cambiarEstado("Pendiente")}
-                className="flex-1 text-xs h-8 text-purple-700 bg-purple-50 border-purple-200 hover:bg-purple-100 font-bold shadow-sm"
-              >
-                Pausar a Pendiente
-              </Button></Allowed>
-              <Allowed permission="tickets:resolver"><Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => cambiarEstado("Resuelto")}
-                className="flex-1 text-xs h-8 text-cyan-700 bg-cyan-50 border-cyan-200 hover:bg-cyan-100 font-bold shadow-sm"
-              >
-                <CheckCircle2 size={14} className="mr-1" /> Notificar Solución
-              </Button></Allowed>
+              <Allowed permission="tickets:resolver">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => cambiarEstado("Pendiente")}
+                  className="flex-1 text-xs h-8 text-purple-700 bg-purple-50 border-purple-200 hover:bg-purple-100 font-bold shadow-sm"
+                >
+                  Pausar a Pendiente
+                </Button>
+              </Allowed>
+              <Allowed permission="tickets:resolver">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => cambiarEstado("Resuelto")}
+                  className="flex-1 text-xs h-8 text-cyan-700 bg-cyan-50 border-cyan-200 hover:bg-cyan-100 font-bold shadow-sm"
+                >
+                  <CheckCircle2 size={14} className="mr-1" /> Notificar Solución
+                </Button>
+              </Allowed>
             </div>
           )}
 
@@ -553,30 +631,35 @@ export default function TicketChatDrawer({
                       onChange={(e) => setMotivoReapertura(e.target.value)}
                     />
                     <div className="flex gap-2">
-                      <Allowed permission="tickets:reabrir"><Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => cambiarEstado("Re-Abierto")}
-                        className="flex-1 text-xs h-9 text-red-700 bg-red-50 border-red-200 hover:bg-red-100 font-bold shadow-sm"
-                      >
-                        👎 Faltan cosas (Re-abrir)
-                      </Button></Allowed>
-                      <Allowed permission="tickets:cerrar"><Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => cambiarEstado("Cerrado")}
-                        className="flex-1 text-xs h-9 text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100 font-bold shadow-sm"
-                      >
-                        👍 Conforme (Cerrar)
-                      </Button></Allowed>
+                      <Allowed permission="tickets:reabrir">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => cambiarEstado("Re-Abierto")}
+                          className="flex-1 text-xs h-9 text-red-700 bg-red-50 border-red-200 hover:bg-red-100 font-bold shadow-sm"
+                        >
+                          👎 Faltan cosas (Re-abrir)
+                        </Button>
+                      </Allowed>
+                      <Allowed permission="tickets:cerrar">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => cambiarEstado("Cerrado")}
+                          className="flex-1 text-xs h-9 text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100 font-bold shadow-sm"
+                        >
+                          👍 Conforme (Cerrar)
+                        </Button>
+                      </Allowed>
                     </div>
                   </div>
                 </div>
               ) : (
                 <div className="bg-gray-100 text-gray-500 text-xs font-bold py-3 rounded-lg flex items-center justify-center gap-2 border border-gray-200 shadow-inner">
-                  <Clock size={16} className="animate-spin-slow" /> ⏳ Esperando que el creador apruebe la solución...
+                  <Clock size={16} className="animate-spin-slow" /> ⏳ Esperando
+                  que el creador apruebe la solución...
                 </div>
               )}
             </div>

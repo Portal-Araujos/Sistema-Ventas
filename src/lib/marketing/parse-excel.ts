@@ -119,8 +119,7 @@ function normalizarMontos(fila: ClienteRow): ClienteRow {
 
   let saldoFechaFinal = saldoFecha;
   if (saldoFecha !== null && saldoFinal !== null) {
-    saldoFechaFinal =
-      saldoFecha * factorDeEscala(saldoFecha, saldoFinal);
+    saldoFechaFinal = saldoFecha * factorDeEscala(saldoFecha, saldoFinal);
   }
 
   return {
@@ -134,7 +133,10 @@ function normalizarMontos(fila: ClienteRow): ClienteRow {
   };
 }
 
-function valorCelda(celda: XLSX.CellObject | undefined, etiqueta: string): string {
+function valorCelda(
+  celda: XLSX.CellObject | undefined,
+  etiqueta: string,
+): string {
   if (!celda) return "";
   const monetario = CAMPOS_MONETARIOS.has(etiqueta);
 
@@ -187,7 +189,12 @@ export function parsearExcel(buffer: ArrayBuffer): {
     const vacia = Array.from(
       { length: rango.e.c - rango.s.c + 1 },
       (_, desplazamiento) =>
-        hoja[XLSX.utils.encode_cell({ r: filaExcel, c: rango.s.c + desplazamiento })],
+        hoja[
+          XLSX.utils.encode_cell({
+            r: filaExcel,
+            c: rango.s.c + desplazamiento,
+          })
+        ],
     ).every((celda) => texto(celda?.v ?? celda?.w ?? "") === "");
     if (vacia) continue;
 

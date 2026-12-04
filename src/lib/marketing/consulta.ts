@@ -146,7 +146,10 @@ export async function datosDeEnvios() {
   const estados = estadosPorCliente(registros);
   if (registros.length) {
     const ventas = await prisma.venta.findMany({
-      where: { numeroCedula: { not: null }, createdAt: { gte: new Date(registros[registros.length - 1].fecha) } },
+      where: {
+        numeroCedula: { not: null },
+        createdAt: { gte: new Date(registros[registros.length - 1].fecha) },
+      },
       select: { numeroCedula: true, numContrato: true, createdAt: true },
       orderBy: { createdAt: "asc" },
     });
@@ -154,15 +157,21 @@ export async function datosDeEnvios() {
     for (const venta of ventas) {
       if (!venta.numeroCedula?.trim() || !venta.numContrato.trim()) continue;
       const clave = claveIdentificacion(venta.numeroCedula);
-      const envio = registros.find((registro) => new Date(registro.fecha) <= venta.createdAt && registro.clientes.some((cliente) => cliente.clave === clave));
+      const envio = registros.find(
+        (registro) =>
+          new Date(registro.fecha) <= venta.createdAt &&
+          registro.clientes.some((cliente) => cliente.clave === clave),
+      );
       if (!envio) continue;
       const clientes = vendidos.get(envio.id) ?? new Set<string>();
       clientes.add(clave);
       vendidos.set(envio.id, clientes);
       const estado = estados.get(clave);
-      if (estado?.ticketId === envio.ticketId) estado.contratoNuevo = venta.numContrato;
+      if (estado?.ticketId === envio.ticketId)
+        estado.contratoNuevo = venta.numContrato;
     }
-    for (const registro of registros) registro.contratosNuevos = vendidos.get(registro.id)?.size ?? 0;
+    for (const registro of registros)
+      registro.contratosNuevos = vendidos.get(registro.id)?.size ?? 0;
   }
   return {
     registros,
@@ -173,7 +182,12 @@ export async function datosDeEnvios() {
 }
 
 export function tabValida(valor: string): TabSemaforo {
-  if (valor === "resumen" || valor === "clasificacion" || valor === "general" || valor === "sin-contrato") {
+  if (
+    valor === "resumen" ||
+    valor === "clasificacion" ||
+    valor === "general" ||
+    valor === "sin-contrato"
+  ) {
     return valor;
   }
   if (GRUPOS_SEMAFORO.some((grupo) => grupo.id === valor)) {
@@ -203,7 +217,8 @@ export function baseDocumentosDe(
   tab: TabSemaforo,
 ): DocumentoAnalisis[] {
   if (tab === "sin-contrato") return analisis.sinContrato;
-  if (tab === "general" || tab === "clasificacion") return [...analisis.documentos, ...analisis.sinContrato];
+  if (tab === "general" || tab === "clasificacion")
+    return [...analisis.documentos, ...analisis.sinContrato];
   return [
     ...analisis.documentos,
     ...analisis.sinContrato.filter((documento) => documento.grupo === tab),

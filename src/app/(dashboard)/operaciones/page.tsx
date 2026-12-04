@@ -1,6 +1,9 @@
 "use client";
 
-import { Allowed, usePermissions } from "@/components/shared/PermissionsProvider";
+import {
+  Allowed,
+  usePermissions,
+} from "@/components/shared/PermissionsProvider";
 
 import React, { useState, useEffect, Suspense } from "react";
 import {
@@ -112,11 +115,7 @@ function OperacionesPageContent() {
   const handleSortStock = (key: string) => {
     let direction: "asc" | "desc" = "asc";
 
-    if (
-      sortStock &&
-      sortStock.key === key &&
-      sortStock.direction === "asc"
-    ) {
+    if (sortStock && sortStock.key === key && sortStock.direction === "asc") {
       direction = "desc";
     }
 
@@ -165,8 +164,7 @@ function OperacionesPageContent() {
         if (key === "produccion") {
           return Math.max(
             0,
-            Number(item.totalSolicitado) -
-              Number(stockInputs[item.key] || 0)
+            Number(item.totalSolicitado) - Number(stockInputs[item.key] || 0),
           );
         }
 
@@ -180,14 +178,10 @@ function OperacionesPageContent() {
         return direction === "asc" ? valA - valB : valB - valA;
       }
 
-      const comparacion = String(valA).localeCompare(
-        String(valB),
-        "es",
-        {
-          numeric: true,
-          sensitivity: "base",
-        }
-      );
+      const comparacion = String(valA).localeCompare(String(valB), "es", {
+        numeric: true,
+        sensitivity: "base",
+      });
 
       return direction === "asc" ? comparacion : -comparacion;
     });
@@ -569,7 +563,6 @@ function OperacionesPageContent() {
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage,
   );
-  
 
   return (
     <div className="p-4 md:p-8 flex flex-col gap-6 min-h-screen bg-gray-50/30">
@@ -858,15 +851,17 @@ function OperacionesPageContent() {
                       </td>
                       <td className="p-3.5 text-center">
                         <div className="flex items-center justify-center gap-1">
-                          <Allowed permission="operaciones:asignar_stock"><Button
-                            size="icon"
-                            variant="ghost"
-                            title="Balance de Stock / Producción"
-                            className="h-8 w-8 text-amber-600 hover:bg-amber-50 border border-transparent hover:border-amber-200"
-                            onClick={() => handleOpenStock(item)}
-                          >
-                            <Calculator size={16} />
-                          </Button></Allowed>
+                          <Allowed permission="operaciones:asignar_stock">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              title="Balance de Stock / Producción"
+                              className="h-8 w-8 text-amber-600 hover:bg-amber-50 border border-transparent hover:border-amber-200"
+                              onClick={() => handleOpenStock(item)}
+                            >
+                              <Calculator size={16} />
+                            </Button>
+                          </Allowed>
                           <Button
                             size="icon"
                             variant="ghost"
@@ -923,7 +918,8 @@ function OperacionesPageContent() {
           <DialogHeader>
             <DialogTitle className="text-xl font-black text-gray-900 border-b pb-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Box className="text-amber-600" /> Consolidación de Bodega / Producción
+                <Box className="text-amber-600" /> Consolidación de Bodega /
+                Producción
               </div>
               <Badge className="bg-primary text-white text-xs">
                 {grupoStock?.codigoPedido}
@@ -980,7 +976,6 @@ function OperacionesPageContent() {
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="bg-gray-100 border-b border-gray-200 text-gray-600 uppercase select-none">
-
                       <th
                         className="p-3 font-bold cursor-pointer hover:bg-gray-200 transition-colors group"
                         onClick={() => handleSortStock("sku")}
@@ -1048,7 +1043,6 @@ function OperacionesPageContent() {
                           {getSortIconStock("produccion")}
                         </div>
                       </th>
-
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -1121,16 +1115,18 @@ function OperacionesPageContent() {
             >
               Cancelar
             </Button>
-            <Allowed permission="operaciones:asignar_stock"><Button
-              size="sm"
-              className="bg-slate-900 hover:bg-slate-800 text-white font-bold h-10 px-6 shadow-md"
-              disabled={saving}
-              onClick={handleGuardarStock}
-            >
-              {saving
-                ? "Calculando y Procesando..."
-                : "⚙️ Procesar y Asignar (Desatascar)"}
-            </Button></Allowed>
+            <Allowed permission="operaciones:asignar_stock">
+              <Button
+                size="sm"
+                className="bg-slate-900 hover:bg-slate-800 text-white font-bold h-10 px-6 shadow-md"
+                disabled={saving}
+                onClick={handleGuardarStock}
+              >
+                {saving
+                  ? "Calculando y Procesando..."
+                  : "⚙️ Procesar y Asignar (Desatascar)"}
+              </Button>
+            </Allowed>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1208,7 +1204,10 @@ function OperacionesPageContent() {
                 Desglose por Contrato y Prendas:
               </p>
               <div className="relative w-full sm:w-64">
-                <Search size={14} className="absolute left-2.5 top-2.5 text-gray-400" />
+                <Search
+                  size={14}
+                  className="absolute left-2.5 top-2.5 text-gray-400"
+                />
                 <Input
                   className="pl-8 h-9 text-xs bg-white border-gray-300 focus:border-primary focus:ring-1 focus:ring-primary outline-none"
                   placeholder="Buscar por cliente o contrato..."
@@ -1221,13 +1220,18 @@ function OperacionesPageContent() {
             <div className="space-y-3 pt-2">
               {(() => {
                 // Lógica del filtro en tiempo real
-                const pedidosFiltrados = grupoDetalle?.pedidosAsociados?.filter((ped: any) => {
-                  if (!busquedaContrato) return true;
-                  const term = busquedaContrato.toLowerCase();
-                  const matchContrato = ped.numContrato?.toLowerCase().includes(term);
-                  const matchCliente = ped.nombreCliente?.toLowerCase().includes(term);
-                  return matchContrato || matchCliente;
-                }) || [];
+                const pedidosFiltrados =
+                  grupoDetalle?.pedidosAsociados?.filter((ped: any) => {
+                    if (!busquedaContrato) return true;
+                    const term = busquedaContrato.toLowerCase();
+                    const matchContrato = ped.numContrato
+                      ?.toLowerCase()
+                      .includes(term);
+                    const matchCliente = ped.nombreCliente
+                      ?.toLowerCase()
+                      .includes(term);
+                    return matchContrato || matchCliente;
+                  }) || [];
 
                 // Mensaje de estado vacío si no encuentra nada
                 if (pedidosFiltrados.length === 0) {
@@ -1378,24 +1382,30 @@ function OperacionesPageContent() {
                             </tbody>
                           </table>
                           <div className="flex justify-end pt-2">
-                            <Allowed permission="operaciones:editar"><Button
-                              size="sm"
-                              onClick={() => {
-                                const seleccionadasDeEsteContrato =
-                                  prendasSeleccionadas.filter((id) =>
-                                    ped.detalles.some((p: any) => p.id === id),
+                            <Allowed permission="operaciones:editar">
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  const seleccionadasDeEsteContrato =
+                                    prendasSeleccionadas.filter((id) =>
+                                      ped.detalles.some(
+                                        (p: any) => p.id === id,
+                                      ),
+                                    );
+                                  if (seleccionadasDeEsteContrato.length === 0)
+                                    return showToast(
+                                      "error",
+                                      "Seleccione al menos una prenda marcando las casillas de la izquierda.",
+                                    );
+                                  abrirModalGestion(
+                                    seleccionadasDeEsteContrato,
                                   );
-                                if (seleccionadasDeEsteContrato.length === 0)
-                                  return showToast(
-                                    "error",
-                                    "Seleccione al menos una prenda marcando las casillas de la izquierda.",
-                                  );
-                                abrirModalGestion(seleccionadasDeEsteContrato);
-                              }}
-                              className="bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs h-8"
-                            >
-                              Actualizar Seleccionadas
-                            </Button></Allowed>
+                                }}
+                                className="bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs h-8"
+                              >
+                                Actualizar Seleccionadas
+                              </Button>
+                            </Allowed>
                           </div>
                         </div>
                       )}
@@ -1404,8 +1414,6 @@ function OperacionesPageContent() {
                 });
               })()}
             </div>
-
-            
           </div>
           <DialogFooter className="mt-4">
             <Button
@@ -1477,14 +1485,16 @@ function OperacionesPageContent() {
             >
               Cancelar
             </Button>
-            <Allowed permission="operaciones:editar"><Button
-              size="sm"
-              className="bg-primary text-white font-bold"
-              disabled={saving}
-              onClick={handleGuardarGestion}
-            >
-              {saving ? "Guardando..." : "Guardar Cambios"}
-            </Button></Allowed>
+            <Allowed permission="operaciones:editar">
+              <Button
+                size="sm"
+                className="bg-primary text-white font-bold"
+                disabled={saving}
+                onClick={handleGuardarGestion}
+              >
+                {saving ? "Guardando..." : "Guardar Cambios"}
+              </Button>
+            </Allowed>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1541,14 +1551,16 @@ function OperacionesPageContent() {
             >
               Cancelar
             </Button>
-            <Allowed permission="operaciones:cambiar_fecha"><Button
-              size="sm"
-              className="bg-red-600 hover:bg-red-700 text-white font-bold"
-              disabled={saving || motivoFechaReq.trim().length < 10}
-              onClick={handleGuardarFechaReq}
-            >
-              {saving ? "Guardando..." : "Confirmar Cambio"}
-            </Button></Allowed>
+            <Allowed permission="operaciones:cambiar_fecha">
+              <Button
+                size="sm"
+                className="bg-red-600 hover:bg-red-700 text-white font-bold"
+                disabled={saving || motivoFechaReq.trim().length < 10}
+                onClick={handleGuardarFechaReq}
+              >
+                {saving ? "Guardando..." : "Confirmar Cambio"}
+              </Button>
+            </Allowed>
           </DialogFooter>
         </DialogContent>
       </Dialog>

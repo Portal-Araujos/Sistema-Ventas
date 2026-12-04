@@ -4,8 +4,6 @@ import prisma from "@/lib/prisma";
 import { jwtVerify } from "jose";
 import { cookies } from "next/headers";
 
-
-
 export async function GET(request: Request) {
   try {
     const cookieStore = await cookies();
@@ -58,15 +56,17 @@ export async function GET(request: Request) {
         where: {
           estado: { not: "Borrador" },
           ...(vendedorId ? { usuarioId: vendedorId } : {}),
-          ...(fechaInicio && fechaFin ? {
-            fechaPedido: {
-              gte: new Date(`${fechaInicio}T00:00:00-05:00`),
-              lte: new Date(`${fechaFin}T23:59:59-05:00`),
-            }
-          } : {}),
+          ...(fechaInicio && fechaFin
+            ? {
+                fechaPedido: {
+                  gte: new Date(`${fechaInicio}T00:00:00-05:00`),
+                  lte: new Date(`${fechaFin}T23:59:59-05:00`),
+                },
+              }
+            : {}),
         },
-        select: { clientesContactados: true, numContrato: true }
-      })
+        select: { clientesContactados: true, numContrato: true },
+      }),
     ]);
     const totalVisitas = visitas.length;
     const totalContratos = ventas.length;
@@ -75,8 +75,14 @@ export async function GET(request: Request) {
       const num = parseFloat(numStr);
       return acc + (isNaN(num) ? 0 : num);
     }, 0);
-    const totalProspectosLotes = pedidosCerrados.reduce((acc, p) => acc + (p.clientesContactados || 0), 0);
-    const tasaCierre = totalProspectosLotes > 0 ? Math.round((totalContratos / totalProspectosLotes) * 100) : 0;
+    const totalProspectosLotes = pedidosCerrados.reduce(
+      (acc, p) => acc + (p.clientesContactados || 0),
+      0,
+    );
+    const tasaCierre =
+      totalProspectosLotes > 0
+        ? Math.round((totalContratos / totalProspectosLotes) * 100)
+        : 0;
     const prendas = await prisma.detallePedido.findMany({
       where: wherePrendas,
     });

@@ -11,13 +11,17 @@ const KEEP_RECENTES = 2;
 export async function POST(request: Request) {
   const session = await getApiSession();
   if (!session) return unauthorizedResponse();
-  if (!hasPermission(session, "marketing:mantenimiento")) return forbiddenResponse();
+  if (!hasPermission(session, "marketing:mantenimiento"))
+    return forbiddenResponse();
 
   try {
     const body = await request.json().catch(() => ({}));
     const meses = Number(body.meses);
     if (!Number.isInteger(meses) || meses < 1 || meses > 120) {
-      return NextResponse.json({ error: "Cantidad de meses inválida" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Cantidad de meses inválida" },
+        { status: 400 },
+      );
     }
 
     const fechaLimite = new Date();
@@ -56,9 +60,21 @@ export async function POST(request: Request) {
     }
 
     const ids = candidatas.map((carga) => carga.id);
-    const gestiones = await prisma.marketingAuditoria.count({ where: { cargaId: { in: ids }, accion: { notIn: ["CARGA_SUBIDA", "CARGA_ELIMINADA"] } } });
+    const gestiones = await prisma.marketingAuditoria.count({
+      where: {
+        cargaId: { in: ids },
+        accion: { notIn: ["CARGA_SUBIDA", "CARGA_ELIMINADA"] },
+      },
+    });
     if (gestiones && body.confirmarGestiones !== true) {
-      return NextResponse.json({ requiereConfirmacion: true, gestiones, error: "Hay carteras con gestiones realizadas." }, { status: 409 });
+      return NextResponse.json(
+        {
+          requiereConfirmacion: true,
+          gestiones,
+          error: "Hay carteras con gestiones realizadas.",
+        },
+        { status: 409 },
+      );
     }
     const clientesEliminados = candidatas.reduce(
       (total, carga) => total + carga._count.clientes,
@@ -76,7 +92,9 @@ export async function POST(request: Request) {
             clientesEliminados,
             protegidas: protegidas.size,
             fechaLimite: fechaLimite.toISOString(),
-            archivos: candidatas.map((carga) => carga.nombreArchivo).slice(0, 50),
+            archivos: candidatas
+              .map((carga) => carga.nombreArchivo)
+              .slice(0, 50),
           }),
           usuarioId: session.id,
         },

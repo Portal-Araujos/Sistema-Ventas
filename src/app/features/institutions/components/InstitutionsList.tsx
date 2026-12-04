@@ -612,11 +612,14 @@ export function InstitutionsList({ filtros, userRol, onRefreshNeeded }: Props) {
 
   const isSysAdmin = userRol === "super_admin" || userRol === "administrador";
   const perms = catalogos?.userPermisos || [];
-  const puedeAsignar = isSysAdmin || perms.includes("instituciones:gestionar_asignaciones");
+  const puedeAsignar =
+    isSysAdmin || perms.includes("instituciones:gestionar_asignaciones");
   const puedeEditar = isSysAdmin || perms.includes("instituciones:editar");
   const puedeCrearMasivo = isSysAdmin || perms.includes("instituciones:crear");
 
-  const todosSeleccionados =institutions.length > 0 && institutions.every((i) => selectedIds.includes(i.id));
+  const todosSeleccionados =
+    institutions.length > 0 &&
+    institutions.every((i) => selectedIds.includes(i.id));
 
   if (loading)
     return (

@@ -34,7 +34,13 @@ export const COLUMNAS_TABLA_INICIALES = [
 ] as const;
 
 const EQUIVALENCIAS: Record<string, string[]> = {
-  Identificación: ["Identificación", "Identificacion", "Cédula", "Cedula", "RUC"],
+  Identificación: [
+    "Identificación",
+    "Identificacion",
+    "Cédula",
+    "Cedula",
+    "RUC",
+  ],
   "Nombre Cliente": ["Nombre Cliente", "Cliente", "Nombre"],
   Móvil: ["Móvil", "Movil", "Teléfono", "Telefono", "Celular"],
   Provincia: ["Provincia"],
@@ -50,7 +56,12 @@ const EQUIVALENCIAS: Record<string, string[]> = {
     "Nro Documento",
     "No. Documento",
   ],
-  "Fecha Emisión": ["Fecha Emisión", "Fecha Emision", "F. Emisión", "F Emision"],
+  "Fecha Emisión": [
+    "Fecha Emisión",
+    "Fecha Emision",
+    "F. Emisión",
+    "F Emision",
+  ],
   "Fecha Vence": [
     "Fecha Vence",
     "Fecha de Vencimiento",
@@ -71,7 +82,12 @@ const EQUIVALENCIAS: Record<string, string[]> = {
     "Saldo a Fecha",
     "Saldo Fecha",
   ],
-  "Categoría (Excel)": ["Categoría", "Categoria", "Categoría Cliente", "Categoria Cliente"],
+  "Categoría (Excel)": [
+    "Categoría",
+    "Categoria",
+    "Categoría Cliente",
+    "Categoria Cliente",
+  ],
 };
 
 export function mapearColumnas(headers: string[]): {

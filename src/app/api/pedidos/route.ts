@@ -1,11 +1,11 @@
+import { bloquearPorCambioDeVenta } from "@/lib/billetes/cambio-venta";
+import { vincularBilletesEnVenta } from "@/lib/billetes/vincular";
 import { getJwtSecret } from "@/lib/jwt";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { enviarPushNotificaciones } from "@/lib/push";
 import { jwtVerify } from "jose";
 import { cookies } from "next/headers";
-
-
 
 const parseId = (val: any) => {
   if (!val) return null;
@@ -93,7 +93,15 @@ export async function GET(request: Request) {
           detalles: {
             include: {
               usuarioReceptor: { select: { nombre: true } },
-              ticketsCambio: { select: { id: true, codigo: true, estado: true, cantidadCambio: true }, orderBy: { createdAt: "desc" } },
+              ticketsCambio: {
+                select: {
+                  id: true,
+                  codigo: true,
+                  estado: true,
+                  cantidadCambio: true,
+                },
+                orderBy: { createdAt: "desc" },
+              },
             },
           },
         },
@@ -194,8 +202,8 @@ export async function GET(request: Request) {
 
         mapaGrupos.set(grupoKey, {
           id: grupoKey,
-          institucionId: instId, 
-          vendedorId: ped.usuarioId, 
+          institucionId: instId,
+          vendedorId: ped.usuarioId,
           codigoPedido:
             ped.estado === "Borrador"
               ? `PED-${instId.slice(0, 6).toUpperCase()}`
@@ -437,7 +445,18 @@ export async function PUT(request: Request) {
       if (dueñoEscuela) vendedorFinalId = dueñoEscuela.id;
 
       if (detalles) {
-        if (await prisma.detallePedido.count({ where: { pedidoId: id, guiaDespachoId: { not: null } } })) return NextResponse.json({ error: "El pedido tiene prendas con guía activa. Primero anula el despacho para modificar sus prendas." }, { status: 409 });
+        if (
+          await prisma.detallePedido.count({
+            where: { pedidoId: id, guiaDespachoId: { not: null } },
+          })
+        )
+          return NextResponse.json(
+            {
+              error:
+                "El pedido tiene prendas con guía activa. Primero anula el despacho para modificar sus prendas.",
+            },
+            { status: 409 },
+          );
         await prisma.detallePedido.deleteMany({ where: { pedidoId: id } });
         const updateData: any = {};
         if (numContrato !== undefined)
@@ -485,7 +504,8 @@ export async function PUT(request: Request) {
         });
 
         const ventaData: any = {};
-        if (nombreCliente !== undefined) ventaData.nombreCliente = String(nombreCliente || "").trim();
+        if (nombreCliente !== undefined)
+          ventaData.nombreCliente = String(nombreCliente || "").trim();
         if (numContrato !== undefined)
           ventaData.numContrato = numContratoLimpio;
         if (valorContrato !== undefined)
@@ -510,9 +530,22 @@ export async function PUT(request: Request) {
         ventaData.vendedorId = vendedorFinalId;
 
         if (ventaExistente) {
-          await prisma.venta.update({
-            where: { id: ventaExistente.id },
-            data: ventaData,
+          await prisma.$transaction(async (tx) => {
+            await tx.venta.update({
+              where: { id: ventaExistente.id },
+              data: ventaData,
+            });
+            if (
+              valorContrato !== undefined &&
+              ventaData.valorContrato !== ventaExistente.valorContrato
+            ) {
+              await bloquearPorCambioDeVenta(
+                tx,
+                ventaExistente.id,
+                ventaData.valorContrato,
+                userIdFallback,
+              );
+            }
           });
         } else {
           await prisma.venta.create({
@@ -521,7 +554,9 @@ export async function PUT(request: Request) {
               vendedorId: vendedorFinalId,
               fechaVenta: new Date(),
               numContrato: numContratoLimpio,
-              nombreCliente: nombreCliente ? String(nombreCliente).trim() : pedidoAntiguo.nombreCliente,
+              nombreCliente: nombreCliente
+                ? String(nombreCliente).trim()
+                : pedidoAntiguo.nombreCliente,
               valorContrato: parseMoney(valorContrato),
               abono: parseMoney(abono),
               cuotaMensual: parseMoney(cuotaMensual),
@@ -587,56 +622,74 @@ export async function POST(request: Request) {
     if (userRol === "super_admin" && body.operarioAsignadoId) {
       operarioDefinitivo = body.operarioAsignadoId;
     }
-    const nuevoPedido = await prisma.pedido.create({
-      data: {
-        institucionId: body.institucionId,
-        usuarioId: vendedorFinalId,
-        operarioAsignadoId: operarioDefinitivo,
-        tipoPedido: tipoLogistica,
-        numContrato: body.numContrato || null,
-        nombreCliente: body.nombreCliente || `Cliente`,
-        fechaRequerida: fechaParseada,
-        detalles: {
-          create: (body.detalles || []).map((d: any) => ({
-            skuCodigo: d.skuCodigo || "S/N",
-            tipoRopa: d.tipoRopa || "Prenda",
-            color: d.color || "",
-            genero: d.genero || "UNISEX",
-            talla: d.talla || "M",
-            cantidad: parseInt(d.cantidad) || 1,
-            bordado: d.bordado || null,
-            observacion: d.observacion || null,
-            estadoOperacion: d.entregadoHoy
-              ? "Entregado"
-              : "Pendiente en revision",
-            recibidoPorVendedor: d.entregadoHoy ? true : false,
-            fechaRecepcion: d.entregadoHoy ? new Date() : null,
-            usuarioReceptorId: d.entregadoHoy ? vendedorFinalId : null,
-          })),
-        },
+    const nuevoPedido = await prisma.$transaction(
+      async (tx) => {
+        if (body.billetes && vendedorFinalId !== userId)
+          throw new Error("Solo puede usar sus propios billetes");
+        const nuevoPedido = await tx.pedido.create({
+          data: {
+            institucionId: body.institucionId,
+            usuarioId: vendedorFinalId,
+            operarioAsignadoId: operarioDefinitivo,
+            tipoPedido: tipoLogistica,
+            numContrato: body.numContrato || null,
+            nombreCliente: body.nombreCliente || `Cliente`,
+            fechaRequerida: fechaParseada,
+            detalles: {
+              create: (body.detalles || []).map((d: any) => ({
+                skuCodigo: d.skuCodigo || "S/N",
+                tipoRopa: d.tipoRopa || "Prenda",
+                color: d.color || "",
+                genero: d.genero || "UNISEX",
+                talla: d.talla || "M",
+                cantidad: parseInt(d.cantidad) || 1,
+                bordado: d.bordado || null,
+                observacion: d.observacion || null,
+                estadoOperacion: d.entregadoHoy
+                  ? "Entregado"
+                  : "Pendiente en revision",
+                recibidoPorVendedor: d.entregadoHoy ? true : false,
+                fechaRecepcion: d.entregadoHoy ? new Date() : null,
+                usuarioReceptorId: d.entregadoHoy ? vendedorFinalId : null,
+              })),
+            },
+          },
+        });
+        const nuevaVenta = await tx.venta.create({
+          data: {
+            institucionId: body.institucionId,
+            vendedorId: vendedorFinalId,
+            numContrato: numContratoLimpio,
+            nombreCliente: body.nombreCliente
+              ? String(body.nombreCliente).trim()
+              : null,
+            fechaVenta: new Date(),
+            valorContrato: parseMoney(body.valorContrato),
+            abono: parseMoney(body.abono),
+            cuotaMensual: parseMoney(body.cuotaMensual),
+            meses: parseInt(body.meses) || 12,
+            mesCobro: body.mesCobro ? String(body.mesCobro) : "Enero",
+            tipoCobroId: parseId(body.tipoCobroId),
+            estadoClienteId: parseId(body.estadoClienteId),
+            estadoContratoId: parseId(body.estadoContratoId),
+            tieneCedula: Boolean(body.tieneCedula),
+            numeroCedula: body.numeroCedula
+              ? String(body.numeroCedula).trim()
+              : null,
+          },
+        });
+        if (body.billetes)
+          await vincularBilletesEnVenta(
+            tx,
+            nuevaVenta.id,
+            userId,
+            body.billetes,
+            nuevoPedido.id,
+          );
+        return nuevoPedido;
       },
-    });
-    await prisma.venta.create({
-      data: {
-        institucionId: body.institucionId,
-        vendedorId: vendedorFinalId,
-        numContrato: numContratoLimpio,
-        nombreCliente: body.nombreCliente ? String(body.nombreCliente).trim() : null,
-        fechaVenta: new Date(),
-        valorContrato: parseMoney(body.valorContrato),
-        abono: parseMoney(body.abono),
-        cuotaMensual: parseMoney(body.cuotaMensual),
-        meses: parseInt(body.meses) || 12,
-        mesCobro: body.mesCobro ? String(body.mesCobro) : "Enero",
-        tipoCobroId: parseId(body.tipoCobroId),
-        estadoClienteId: parseId(body.estadoClienteId),
-        estadoContratoId: parseId(body.estadoContratoId),
-        tieneCedula: Boolean(body.tieneCedula),
-        numeroCedula: body.numeroCedula
-          ? String(body.numeroCedula).trim()
-          : null,
-      },
-    });
+      { timeout: 30000 },
+    );
     return NextResponse.json(nuevoPedido);
   } catch (error: any) {
     return NextResponse.json(

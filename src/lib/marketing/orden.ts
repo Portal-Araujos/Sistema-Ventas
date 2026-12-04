@@ -54,7 +54,10 @@ function numeroParaOrden(valor: string): number | null {
   const texto = valor.trim();
   if (!texto) return null;
   const numero = Number(
-    texto.replace(/[^\d.,-]/g, "").replace(/\./g, "").replace(",", "."),
+    texto
+      .replace(/[^\d.,-]/g, "")
+      .replace(/\./g, "")
+      .replace(",", "."),
   );
   return Number.isFinite(numero) ? numero : null;
 }

@@ -1,6 +1,9 @@
 "use client";
 
-import { Allowed, usePermissions } from "@/components/shared/PermissionsProvider";
+import {
+  Allowed,
+  usePermissions,
+} from "@/components/shared/PermissionsProvider";
 
 import React, { useState, useEffect, Suspense } from "react";
 import {
@@ -72,7 +75,6 @@ function EmpaquePageContent() {
       <ArrowDown size={14} className="text-primary shrink-0" />
     );
   };
-  
 
   const [modalDetalleOpen, setModalDetalleOpen] = useState(false);
   const [grupoDetalle, setGrupoDetalle] = useState<any>(null);
@@ -1110,15 +1112,17 @@ function EmpaquePageContent() {
             </div>
 
             {grupoDetalle?.preparadasSinDespacharEscuela > 0 && (
-              <Allowed permission="empaque:despachar"><Button
-                size="lg"
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white shadow-lg font-black text-sm h-12"
-                onClick={iniciarGeneracionGuiaGlobal}
-              >
-                <Send size={18} className="mr-2" /> GENERAR GUÍA DE DESPACHO
-                GLOBAL ({grupoDetalle?.preparadasSinDespacharEscuela} prendas
-                listas)
-              </Button></Allowed>
+              <Allowed permission="empaque:despachar">
+                <Button
+                  size="lg"
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white shadow-lg font-black text-sm h-12"
+                  onClick={iniciarGeneracionGuiaGlobal}
+                >
+                  <Send size={18} className="mr-2" /> GENERAR GUÍA DE DESPACHO
+                  GLOBAL ({grupoDetalle?.preparadasSinDespacharEscuela} prendas
+                  listas)
+                </Button>
+              </Allowed>
             )}
 
             <p className="text-xs font-black uppercase text-gray-500 border-b pb-1 mt-4">
@@ -1146,11 +1150,14 @@ function EmpaquePageContent() {
                     </th>
                     <th
                       className="p-3 text-center cursor-pointer hover:bg-gray-200 transition-colors group"
-                      onClick={() => handleSortChecklist("saldoPendienteContrato")}
+                      onClick={() =>
+                        handleSortChecklist("saldoPendienteContrato")
+                      }
                       title="Ordenar por saldo pendiente"
                     >
                       <div className="flex items-center justify-center gap-1">
-                        Saldos Contrato {getSortIconChecklist("saldoPendienteContrato")}
+                        Saldos Contrato{" "}
+                        {getSortIconChecklist("saldoPendienteContrato")}
                       </div>
                     </th>
                     <th
@@ -1204,16 +1211,18 @@ function EmpaquePageContent() {
                           {ped.responsableEmpaque}
                         </td>
                         <td className="p-3 text-center">
-                          <Allowed permission="empaque:editar"><Button
-                            size="sm"
-                            variant={finalizado ? "outline" : "secondary"}
-                            className={`text-xs font-bold h-8 ${finalizado ? "border-emerald-300 text-emerald-700" : "bg-primary text-white hover:bg-primary/90"}`}
-                            onClick={() => handleOpenEmpacar(ped)}
-                          >
-                            {finalizado
-                              ? "Ver Cerrado"
-                              : "📦 Empacar (Checklist)"}
-                          </Button></Allowed>
+                          <Allowed permission="empaque:editar">
+                            <Button
+                              size="sm"
+                              variant={finalizado ? "outline" : "secondary"}
+                              className={`text-xs font-bold h-8 ${finalizado ? "border-emerald-300 text-emerald-700" : "bg-primary text-white hover:bg-primary/90"}`}
+                              onClick={() => handleOpenEmpacar(ped)}
+                            >
+                              {finalizado
+                                ? "Ver Cerrado"
+                                : "📦 Empacar (Checklist)"}
+                            </Button>
+                          </Allowed>
                         </td>
                       </tr>
                     );
@@ -1418,15 +1427,17 @@ function EmpaquePageContent() {
             >
               Cancelar
             </Button>
-            <Allowed permission="empaque:editar"><Button
-              size="sm"
-              className="bg-primary hover:bg-primary/90 text-white font-bold"
-              disabled={saving}
-              onClick={handleGuardarChecklist}
-            >
-              <Save size={14} className="mr-1" />{" "}
-              {saving ? "Guardando..." : "Guardar Checklist"}
-            </Button></Allowed>
+            <Allowed permission="empaque:editar">
+              <Button
+                size="sm"
+                className="bg-primary hover:bg-primary/90 text-white font-bold"
+                disabled={saving}
+                onClick={handleGuardarChecklist}
+              >
+                <Save size={14} className="mr-1" />{" "}
+                {saving ? "Guardando..." : "Guardar Checklist"}
+              </Button>
+            </Allowed>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1475,15 +1486,17 @@ function EmpaquePageContent() {
             >
               Cancelar
             </Button>
-            <Allowed permission="empaque:despachar"><Button
-              size="sm"
-              className="bg-blue-600 hover:bg-blue-700 text-white font-bold"
-              disabled={saving}
-              onClick={confirmarDespachoGlobal}
-            >
-              <Send size={14} className="mr-1" />{" "}
-              {saving ? "Despachando..." : "Confirmar Salida"}
-            </Button></Allowed>
+            <Allowed permission="empaque:despachar">
+              <Button
+                size="sm"
+                className="bg-blue-600 hover:bg-blue-700 text-white font-bold"
+                disabled={saving}
+                onClick={confirmarDespachoGlobal}
+              >
+                <Send size={14} className="mr-1" />{" "}
+                {saving ? "Despachando..." : "Confirmar Salida"}
+              </Button>
+            </Allowed>
           </DialogFooter>
         </DialogContent>
       </Dialog>

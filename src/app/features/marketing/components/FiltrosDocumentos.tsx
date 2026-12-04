@@ -29,8 +29,7 @@ export default function FiltrosDocumentos({
     onChange({ ...filtros, [clave]: valor });
   };
 
-  const claseCampo =
-    "flex flex-col gap-1 text-xs font-semibold text-gray-700";
+  const claseCampo = "flex flex-col gap-1 text-xs font-semibold text-gray-700";
   const claseControl =
     "rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-normal";
 

@@ -55,7 +55,10 @@ export async function POST(request: Request) {
       [...currentPermissions].sort().join("\0") !==
         [...tokenPermissions].sort().join("\0")
     ) {
-      return NextResponse.json({ valid: false, reason: "permisos_actualizados" });
+      return NextResponse.json({
+        valid: false,
+        reason: "permisos_actualizados",
+      });
     }
     if (payload.rol !== "super_admin" && payload.rol !== "vendedor") {
       const config = await prisma.configuracionSeguridad.findUnique({

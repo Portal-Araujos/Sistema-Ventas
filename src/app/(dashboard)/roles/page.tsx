@@ -29,14 +29,19 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { PERMISSION_MODULES as MODULOS_PERMISOS } from "@/lib/permissions";
-import { usePermissions, Allowed } from "@/components/shared/PermissionsProvider";
+import {
+  usePermissions,
+  Allowed,
+} from "@/components/shared/PermissionsProvider";
 
 export default function RolesPage() {
   const { can } = usePermissions();
   const [error, setError] = useState("");
   const [moduloActivo, setModuloActivo] = useState(MODULOS_PERMISOS[0].modulo);
   const [buscarPermiso, setBuscarPermiso] = useState("");
-  const modulo = MODULOS_PERMISOS.find(m => m.modulo === moduloActivo) || MODULOS_PERMISOS[0];
+  const modulo =
+    MODULOS_PERMISOS.find((m) => m.modulo === moduloActivo) ||
+    MODULOS_PERMISOS[0];
   const [roles, setRoles] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -53,9 +58,13 @@ export default function RolesPage() {
     try {
       const res = await fetch("/api/roles");
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "No se pudieron cargar los roles");
+      if (!res.ok)
+        throw new Error(data.error || "No se pudieron cargar los roles");
       setRoles(Array.isArray(data) ? data : []);
-    } catch (e) { setError(e instanceof Error ? e.message : "No se pudo completar la operación");
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "No se pudo completar la operación",
+      );
     } finally {
       setLoading(false);
     }
@@ -74,9 +83,22 @@ export default function RolesPage() {
           permisos: prev.permisos.filter((p) => p !== permisoId),
         };
       } else {
-        const modulo = MODULOS_PERMISOS.find(m => m.permisos.some(p => p.id === permisoId));
-        const consulta = modulo?.permisos.find(p => p.id.endsWith(":ver"))?.id;
-        return { ...prev, permisos: [...new Set([...prev.permisos, ...(consulta ? [consulta] : []), permisoId])] };
+        const modulo = MODULOS_PERMISOS.find((m) =>
+          m.permisos.some((p) => p.id === permisoId),
+        );
+        const consulta = modulo?.permisos.find((p) =>
+          p.id.endsWith(":ver"),
+        )?.id;
+        return {
+          ...prev,
+          permisos: [
+            ...new Set([
+              ...prev.permisos,
+              ...(consulta ? [consulta] : []),
+              permisoId,
+            ]),
+          ],
+        };
       }
     });
   };
@@ -92,10 +114,15 @@ export default function RolesPage() {
         body: JSON.stringify(formRol),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "No se pudieron guardar los permisos");
-      setError(""); setModalOpen(false);
+      if (!res.ok)
+        throw new Error(data.error || "No se pudieron guardar los permisos");
+      setError("");
+      setModalOpen(false);
       cargarRoles();
-    } catch (e) { setError(e instanceof Error ? e.message : "No se pudo completar la operación");
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "No se pudo completar la operación",
+      );
     } finally {
       setSaving(false);
     }
@@ -113,18 +140,25 @@ export default function RolesPage() {
             sistema.
           </p>
         </div>
-        <Allowed permission="roles:crear">        <Button
-          onClick={() => {
-            setFormRol({ id: "", nombre: "", descripcion: "", permisos: [] });
-            setModalOpen(true);
-          }}
-          className="bg-primary hover:bg-primary/90 text-white font-bold"
-        >
-          <Plus size={18} className="mr-1" /> Nuevo Rol
-        </Button></Allowed>
+        <Allowed permission="roles:crear">
+          {" "}
+          <Button
+            onClick={() => {
+              setFormRol({ id: "", nombre: "", descripcion: "", permisos: [] });
+              setModalOpen(true);
+            }}
+            className="bg-primary hover:bg-primary/90 text-white font-bold"
+          >
+            <Plus size={18} className="mr-1" /> Nuevo Rol
+          </Button>
+        </Allowed>
       </div>
 
-      {error && <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {error && (
+        <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
         <Table>
           <TableHeader className="bg-gray-50/80">
@@ -271,17 +305,91 @@ export default function RolesPage() {
             </div>
 
             <div className="space-y-3 border-t pt-3">
-              <Input value={buscarPermiso} onChange={e => setBuscarPermiso(e.target.value)} placeholder="Buscar permiso o módulo…" aria-label="Buscar permisos" />
+              <Input
+                value={buscarPermiso}
+                onChange={(e) => setBuscarPermiso(e.target.value)}
+                placeholder="Buscar permiso o módulo…"
+                aria-label="Buscar permisos"
+              />
               <div className="grid grid-cols-1 gap-3 md:grid-cols-[210px_1fr]">
                 <div className="max-h-36 overflow-y-auto rounded-lg border bg-gray-50 p-2 md:max-h-80">
-                  {MODULOS_PERMISOS.filter(m => !buscarPermiso || `${m.modulo} ${m.permisos.map(p => p.label).join(" ")}`.toLowerCase().includes(buscarPermiso.toLowerCase())).map(m => <button key={m.modulo} type="button" onClick={() => setModuloActivo(m.modulo)} className={`mb-1 flex w-full items-center justify-between rounded p-2 text-left text-xs ${moduloActivo === m.modulo ? "bg-blue-100 font-bold text-blue-800" : "hover:bg-gray-100"}`}><span>{m.modulo}</span><span>{m.permisos.filter(p => formRol.permisos.includes(p.id)).length}/{m.permisos.length}</span></button>)}
+                  {MODULOS_PERMISOS.filter(
+                    (m) =>
+                      !buscarPermiso ||
+                      `${m.modulo} ${m.permisos.map((p) => p.label).join(" ")}`
+                        .toLowerCase()
+                        .includes(buscarPermiso.toLowerCase()),
+                  ).map((m) => (
+                    <button
+                      key={m.modulo}
+                      type="button"
+                      onClick={() => setModuloActivo(m.modulo)}
+                      className={`mb-1 flex w-full items-center justify-between rounded p-2 text-left text-xs ${moduloActivo === m.modulo ? "bg-blue-100 font-bold text-blue-800" : "hover:bg-gray-100"}`}
+                    >
+                      <span>{m.modulo}</span>
+                      <span>
+                        {
+                          m.permisos.filter((p) =>
+                            formRol.permisos.includes(p.id),
+                          ).length
+                        }
+                        /{m.permisos.length}
+                      </span>
+                    </button>
+                  ))}
                 </div>
                 <div className="min-h-48 max-h-80 overflow-y-auto rounded-lg border p-3">
-                  <div className="mb-3 flex items-center justify-between gap-2"><h3 className="font-semibold">{modulo.modulo}</h3><button type="button" className="text-xs text-blue-700" onClick={() => setFormRol(prev => { const ids = modulo.permisos.map(p => p.id); const todos = ids.every(id => prev.permisos.includes(id)); return { ...prev, permisos: todos ? prev.permisos.filter(p => !ids.includes(p)) : [...new Set([...prev.permisos, ...ids])] }; })}>Seleccionar / quitar todos</button></div>
-                  {modulo.permisos.filter(p => !buscarPermiso || `${modulo.modulo} ${p.label} ${p.id}`.toLowerCase().includes(buscarPermiso.toLowerCase())).map(p => <label key={p.id} className="mb-2 flex cursor-pointer items-start gap-2 rounded p-2 text-sm hover:bg-gray-50"><input type="checkbox" checked={formRol.permisos.includes(p.id)} onChange={() => handleCheckboxChange(p.id)} className="mt-1" /><span>{p.label}</span></label>)}
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <h3 className="font-semibold">{modulo.modulo}</h3>
+                    <button
+                      type="button"
+                      className="text-xs text-blue-700"
+                      onClick={() =>
+                        setFormRol((prev) => {
+                          const ids = modulo.permisos.map((p) => p.id);
+                          const todos = ids.every((id) =>
+                            prev.permisos.includes(id),
+                          );
+                          return {
+                            ...prev,
+                            permisos: todos
+                              ? prev.permisos.filter((p) => !ids.includes(p))
+                              : [...new Set([...prev.permisos, ...ids])],
+                          };
+                        })
+                      }
+                    >
+                      Seleccionar / quitar todos
+                    </button>
+                  </div>
+                  {modulo.permisos
+                    .filter(
+                      (p) =>
+                        !buscarPermiso ||
+                        `${modulo.modulo} ${p.label} ${p.id}`
+                          .toLowerCase()
+                          .includes(buscarPermiso.toLowerCase()),
+                    )
+                    .map((p) => (
+                      <label
+                        key={p.id}
+                        className="mb-2 flex cursor-pointer items-start gap-2 rounded p-2 text-sm hover:bg-gray-50"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={formRol.permisos.includes(p.id)}
+                          onChange={() => handleCheckboxChange(p.id)}
+                          className="mt-1"
+                        />
+                        <span>{p.label}</span>
+                      </label>
+                    ))}
                 </div>
               </div>
-              <p className="text-xs text-gray-500">{formRol.permisos.length} permisos seleccionados. Para usar un módulo, asigna también su permiso de consulta.</p>
+              <p className="text-xs text-gray-500">
+                {formRol.permisos.length} permisos seleccionados. Para usar un
+                módulo, asigna también su permiso de consulta.
+              </p>
             </div>
 
             <DialogFooter className="sticky bottom-0 bg-white pt-3 mt-3 border-t border-gray-100">

@@ -75,7 +75,10 @@ export async function POST(request: Request) {
       select: { id: true },
     });
     if (!rol || (rolId !== undefined && Number(rolId) !== rol.id)) {
-      return NextResponse.json({ error: "Rol de vendedor inválido" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Rol de vendedor inválido" },
+        { status: 400 },
+      );
     }
     const normalizedEmail = email.trim().toLowerCase();
     const existe = await prisma.usuario.findUnique({

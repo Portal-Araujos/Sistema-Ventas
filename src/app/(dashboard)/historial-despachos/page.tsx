@@ -10,8 +10,10 @@ import {
   Printer,
   ChevronLeft,
   ChevronRight,
-  PackageCheck,FileSpreadsheet,
-  ChevronUp,ChevronDown
+  PackageCheck,
+  FileSpreadsheet,
+  ChevronUp,
+  ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,15 +41,30 @@ export default function HistorialDespachosPage() {
   const [anulando, setAnulando] = useState(false);
   const [errorAnulacion, setErrorAnulacion] = useState("");
   const anularDespacho = async () => {
-    setAnulando(true); setErrorAnulacion("");
+    setAnulando(true);
+    setErrorAnulacion("");
     try {
-      const res = await fetch("/api/guias", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: guiaAnular.id, motivo: motivoAnulacion }) });
-      const result = await res.json(); if (!res.ok) throw new Error(result.error);
-      setGuiaAnular(null); setModalDetalleOpen(false); await cargarDatos();
-    } catch (error) { setErrorAnulacion(error instanceof Error ? error.message : "No se pudo anular"); }
-    finally { setAnulando(false); }
+      const res = await fetch("/api/guias", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: guiaAnular.id, motivo: motivoAnulacion }),
+      });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error);
+      setGuiaAnular(null);
+      setModalDetalleOpen(false);
+      await cargarDatos();
+    } catch (error) {
+      setErrorAnulacion(
+        error instanceof Error ? error.message : "No se pudo anular",
+      );
+    } finally {
+      setAnulando(false);
+    }
   };
-  const [expandedContratos, setExpandedContratos] = useState<Record<string, boolean>>({});
+  const [expandedContratos, setExpandedContratos] = useState<
+    Record<string, boolean>
+  >({});
 
   const toggleContrato = (id: string) => {
     setExpandedContratos((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -55,7 +72,7 @@ export default function HistorialDespachosPage() {
 
   const handleOpenDetalle = (guia: any) => {
     setGuiaDetalle(guia);
-    setExpandedContratos({}); 
+    setExpandedContratos({});
     setModalDetalleOpen(true);
   };
   const cargarDatos = async () => {
@@ -74,8 +91,6 @@ export default function HistorialDespachosPage() {
     cargarDatos();
   }, []);
 
-
-
   const imprimirGuiaPDF = (
     guia: any,
     orientacion: "auto" | "landscape" | "portrait" = "auto",
@@ -84,7 +99,10 @@ export default function HistorialDespachosPage() {
     if (!printWindow) return;
 
     let htmlFilasDetalle = "";
-    const mapaTotales: Record<string, { sku: string; prendaColorTalla: string; cantidadTotal: number }> = {};
+    const mapaTotales: Record<
+      string,
+      { sku: string; prendaColorTalla: string; cantidadTotal: number }
+    > = {};
     let htmlSaldosContratos = "";
 
     guia.contratosInvolucrados?.forEach((contrato: any) => {
@@ -105,7 +123,8 @@ export default function HistorialDespachosPage() {
         const talla = p.talla || "-";
         const prendaColorTalla = `${prendaNombre} (${color}, ${talla})`;
         const key = `${sku}_${prendaColorTalla}`;
-        if (!mapaTotales[key]) mapaTotales[key] = { sku, prendaColorTalla, cantidadTotal: 0 };
+        if (!mapaTotales[key])
+          mapaTotales[key] = { sku, prendaColorTalla, cantidadTotal: 0 };
         mapaTotales[key].cantidadTotal += p.cantidad || 1;
 
         htmlFilasDetalle += `
@@ -207,20 +226,31 @@ export default function HistorialDespachosPage() {
     // 2. Detalle de prendas
     rows.push(["1. DETALLE DE PRENDAS EN ESTE VIAJE"]);
     rows.push([
-      "N° Contrato", "Cliente", "SKU", "Prenda", "Color", 
-      "Sexo", "Talla", "Cant.", "Bordado", "Observación"
+      "N° Contrato",
+      "Cliente",
+      "SKU",
+      "Prenda",
+      "Color",
+      "Sexo",
+      "Talla",
+      "Cant.",
+      "Bordado",
+      "Observación",
     ]);
 
-    const mapaTotales: Record<string, { sku: string; prendaColorTalla: string; cantidadTotal: number }> = {};
+    const mapaTotales: Record<
+      string,
+      { sku: string; prendaColorTalla: string; cantidadTotal: number }
+    > = {};
     const saldosRows: any[][] = [];
 
     guia.contratosInvolucrados?.forEach((contrato: any) => {
       saldosRows.push([
-        contrato.numContrato, 
-        contrato.nombreCliente, 
-        contrato.totalPrendasContrato, 
-        contrato.totalDespachadoHistorico, 
-        contrato.saldoPendiente
+        contrato.numContrato,
+        contrato.nombreCliente,
+        contrato.totalPrendasContrato,
+        contrato.totalDespachadoHistorico,
+        contrato.saldoPendiente,
       ]);
 
       contrato.prendasEnEstaGuia?.forEach((p: any) => {
@@ -230,8 +260,9 @@ export default function HistorialDespachosPage() {
         const talla = p.talla || "-";
         const prendaColorTalla = `${prendaNombre} (${color}, ${talla})`;
         const key = `${sku}_${prendaColorTalla}`;
-        
-        if (!mapaTotales[key]) mapaTotales[key] = { sku, prendaColorTalla, cantidadTotal: 0 };
+
+        if (!mapaTotales[key])
+          mapaTotales[key] = { sku, prendaColorTalla, cantidadTotal: 0 };
         mapaTotales[key].cantidadTotal += p.cantidad || 1;
 
         rows.push([
@@ -244,7 +275,7 @@ export default function HistorialDespachosPage() {
           talla,
           p.cantidad,
           p.bordado || "-",
-          p.observacion || "-"
+          p.observacion || "-",
         ]);
       });
     });
@@ -296,15 +327,15 @@ export default function HistorialDespachosPage() {
       normalizar(g.institucionNombre).includes(termino);
 
     // 2. Busca adentro de los bultos (Contrato o Nombre de Cliente)
-    const coincideContratos = g.contratosInvolucrados?.some((c: any) =>
-      normalizar(c.numContrato).includes(termino) ||
-      normalizar(c.nombreCliente).includes(termino)
+    const coincideContratos = g.contratosInvolucrados?.some(
+      (c: any) =>
+        normalizar(c.numContrato).includes(termino) ||
+        normalizar(c.nombreCliente).includes(termino),
     );
 
     // Si coincide arriba o adentro, muestra toda la guía en la tabla
     return coincideGuia || coincideContratos;
   });
-  
 
   const totalPages = Math.max(1, Math.ceil(filteredData.length / itemsPerPage));
   const paginatedData = filteredData.slice(
@@ -373,9 +404,11 @@ export default function HistorialDespachosPage() {
                     <td className="p-3.5 font-bold text-gray-900">
                       {item.institucionNombre}
                     </td>
-                    <td className="p-3.5 text-gray-700 font-medium">{item.vendedorNombre || "N/A"}</td>
+                    <td className="p-3.5 text-gray-700 font-medium">
+                      {item.vendedorNombre || "N/A"}
+                    </td>
                     <td className="p-3.5 text-gray-600 font-semibold">
-                      {item.fechaDespacho} 
+                      {item.fechaDespacho}
                     </td>
                     <td className="p-3.5 text-gray-500">{item.responsable}</td>
                     <td className="p-3.5 text-center font-black text-emerald-600 text-sm">
@@ -392,7 +425,22 @@ export default function HistorialDespachosPage() {
                         >
                           <Printer size={16} />
                         </Button>
-                        {item.puedeAnular && <Button size="icon" variant="ghost" title="Anular despacho y liberar prendas" aria-label="Anular despacho y liberar prendas" className="h-8 w-8 text-red-600" onClick={() => { setGuiaAnular(item); setMotivoAnulacion(""); setErrorAnulacion(""); }}><Undo2 size={16} /></Button>}
+                        {item.puedeAnular && (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            title="Anular despacho y liberar prendas"
+                            aria-label="Anular despacho y liberar prendas"
+                            className="h-8 w-8 text-red-600"
+                            onClick={() => {
+                              setGuiaAnular(item);
+                              setMotivoAnulacion("");
+                              setErrorAnulacion("");
+                            }}
+                          >
+                            <Undo2 size={16} />
+                          </Button>
+                        )}
                         <Button
                           size="icon"
                           variant="ghost"
@@ -408,7 +456,8 @@ export default function HistorialDespachosPage() {
                           className="h-8 text-xs font-bold text-blue-600 border-blue-200"
                           onClick={() => handleOpenDetalle(item)}
                         >
-                          <Eye size={14} className="mr-1" /> Ver Detalle y Saldos
+                          <Eye size={14} className="mr-1" /> Ver Detalle y
+                          Saldos
                         </Button>
                       </div>
                     </td>
@@ -451,13 +500,52 @@ export default function HistorialDespachosPage() {
       )}
 
       {/* 👁️ MODAL: DESGLOSE DE LA GUÍA Y SALDOS PENDIENTES */}
-      <Dialog open={!!guiaAnular} onOpenChange={open => { if (!open && !anulando) setGuiaAnular(null); }}>
+      <Dialog
+        open={!!guiaAnular}
+        onOpenChange={(open) => {
+          if (!open && !anulando) setGuiaAnular(null);
+        }}
+      >
         <DialogContent className="bg-white sm:max-w-md">
-          <DialogHeader><DialogTitle>Anular despacho {guiaAnular?.codigoGuia}</DialogTitle></DialogHeader>
-          <p className="text-sm text-gray-600">Se eliminará esta guía y se revertirán el despacho y las confirmaciones de recepción de sus prendas. Volverán a revisión en Operaciones, desde donde podrás enviarlas nuevamente a producción.</p>
-          <label className="text-sm font-semibold">Motivo de anulación<textarea className="mt-1 w-full rounded border border-gray-300 p-2 text-sm" value={motivoAnulacion} onChange={e => setMotivoAnulacion(e.target.value)} disabled={anulando} placeholder="Explica el motivo (mínimo 10 caracteres)" /></label>
-          {errorAnulacion && <p role="alert" className="text-sm text-red-600">{errorAnulacion}</p>}
-          <DialogFooter><Button variant="outline" disabled={anulando} onClick={() => setGuiaAnular(null)}>Cancelar</Button><Button disabled={anulando || motivoAnulacion.trim().length < 10} className="bg-red-600 text-white" onClick={anularDespacho}>{anulando ? "Anulando…" : "Anular despacho"}</Button></DialogFooter>
+          <DialogHeader>
+            <DialogTitle>Anular despacho {guiaAnular?.codigoGuia}</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-gray-600">
+            Se eliminará esta guía y se revertirán el despacho y las
+            confirmaciones de recepción de sus prendas. Volverán a revisión en
+            Operaciones, desde donde podrás enviarlas nuevamente a producción.
+          </p>
+          <label className="text-sm font-semibold">
+            Motivo de anulación
+            <textarea
+              className="mt-1 w-full rounded border border-gray-300 p-2 text-sm"
+              value={motivoAnulacion}
+              onChange={(e) => setMotivoAnulacion(e.target.value)}
+              disabled={anulando}
+              placeholder="Explica el motivo (mínimo 10 caracteres)"
+            />
+          </label>
+          {errorAnulacion && (
+            <p role="alert" className="text-sm text-red-600">
+              {errorAnulacion}
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={anulando}
+              onClick={() => setGuiaAnular(null)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              disabled={anulando || motivoAnulacion.trim().length < 10}
+              className="bg-red-600 text-white"
+              onClick={anularDespacho}
+            >
+              {anulando ? "Anulando…" : "Anular despacho"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       <Dialog open={modalDetalleOpen} onOpenChange={setModalDetalleOpen}>
@@ -505,7 +593,10 @@ export default function HistorialDespachosPage() {
                 Auditoría de Contratos involucrados en este viaje:
               </p>
               <div className="relative w-full sm:w-64">
-                <Search size={14} className="absolute left-2.5 top-2.5 text-gray-400" />
+                <Search
+                  size={14}
+                  className="absolute left-2.5 top-2.5 text-gray-400"
+                />
                 <Input
                   className="pl-8 h-9 text-xs bg-white border-gray-300 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
                   placeholder="Buscar contrato o cliente..."
@@ -517,17 +608,21 @@ export default function HistorialDespachosPage() {
             <div className="space-y-3 pt-2">
               {(() => {
                 const termModal = normalizar(busquedaContrato);
-                const contratosFiltrados = guiaDetalle?.contratosInvolucrados?.filter((c: any) => {
-                  if (!termModal) return true;
-                  return normalizar(c.numContrato).includes(termModal) || 
-                         normalizar(c.nombreCliente).includes(termModal);
-                }) || [];
+                const contratosFiltrados =
+                  guiaDetalle?.contratosInvolucrados?.filter((c: any) => {
+                    if (!termModal) return true;
+                    return (
+                      normalizar(c.numContrato).includes(termModal) ||
+                      normalizar(c.nombreCliente).includes(termModal)
+                    );
+                  }) || [];
 
                 if (contratosFiltrados.length === 0) {
                   return (
                     <div className="text-center py-6 bg-gray-50 rounded-xl border border-dashed border-gray-200">
                       <p className="text-xs text-gray-500 font-bold">
-                        No se encontraron contratos para "{busquedaContrato}" en esta guía.
+                        No se encontraron contratos para "{busquedaContrato}" en
+                        esta guía.
                       </p>
                     </div>
                   );
@@ -548,7 +643,10 @@ export default function HistorialDespachosPage() {
                         onClick={() => toggleContrato(contrato.id)}
                       >
                         <div className="flex items-center gap-3">
-                          <Badge variant="outline" className="font-black text-blue-700 bg-blue-50 border-blue-200">
+                          <Badge
+                            variant="outline"
+                            className="font-black text-blue-700 bg-blue-50 border-blue-200"
+                          >
                             C. #{contrato.numContrato}
                           </Badge>
                           <span className="text-xs font-bold text-gray-800">
@@ -557,16 +655,26 @@ export default function HistorialDespachosPage() {
                         </div>
 
                         <div className="flex flex-wrap gap-2 items-center">
-                          <Badge className="bg-gray-800">Total: {contrato.totalPrendasContrato}</Badge>
-                          <Badge className="bg-emerald-600 text-white">Despachadas: {contrato.totalDespachadoHistorico}</Badge>
+                          <Badge className="bg-gray-800">
+                            Total: {contrato.totalPrendasContrato}
+                          </Badge>
+                          <Badge className="bg-emerald-600 text-white">
+                            Despachadas: {contrato.totalDespachadoHistorico}
+                          </Badge>
                           <Badge
                             variant="outline"
                             className={`font-bold ${completado ? "bg-emerald-50 text-emerald-600 border-emerald-300" : "bg-red-50 text-red-600 border-red-300"}`}
                           >
-                            {completado ? "CONTRATO ENTREGADO" : `FALTAN ENTREGAR: ${contrato.saldoPendiente}`}
+                            {completado
+                              ? "CONTRATO ENTREGADO"
+                              : `FALTAN ENTREGAR: ${contrato.saldoPendiente}`}
                           </Badge>
                           <div className="ml-1 text-gray-400 bg-white p-1 rounded-full border border-gray-200 shadow-sm">
-                            {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                            {isExpanded ? (
+                              <ChevronUp size={14} />
+                            ) : (
+                              <ChevronDown size={14} />
+                            )}
                           </div>
                         </div>
                       </div>
@@ -582,27 +690,53 @@ export default function HistorialDespachosPage() {
                                   <th className="p-2.5">Prenda</th>
                                   <th className="p-2.5">Color / Talla</th>
                                   <th className="p-2.5">Detalles</th>
-                                  <th className="p-2.5 text-center pr-4">Cant. Despachada</th>
+                                  <th className="p-2.5 text-center pr-4">
+                                    Cant. Despachada
+                                  </th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-gray-100">
-                                {contrato.prendasEnEstaGuia?.map((p: any, idx: number) => (
-                                  <tr key={idx} className="hover:bg-gray-50/50">
-                                    <td className="p-2.5 pl-4 text-gray-500 font-mono">{p.skuCodigo || "S/N"}</td>
-                                    <td className="p-2.5 font-semibold text-gray-800">{p.tipoRopa}</td>
-                                    <td className="p-2.5 text-gray-600">{p.color} <span className="text-gray-300 mx-1">|</span> {p.talla}</td>
-                                    <td className="p-2.5 text-[10px] text-gray-500">
-                                      {p.observacion ? `Obs: ${p.observacion}` : p.bordado ? `Bordado: ${p.bordado}` : "-"}
-                                    </td>
-                                    <td className="p-2.5 text-center font-black text-blue-700 pr-4 text-sm bg-blue-50/30">
-                                      {p.cantidad}
-                                    </td>
-                                  </tr>
-                                ))}
-                                {(!contrato.prendasEnEstaGuia || contrato.prendasEnEstaGuia.length === 0) && (
+                                {contrato.prendasEnEstaGuia?.map(
+                                  (p: any, idx: number) => (
+                                    <tr
+                                      key={idx}
+                                      className="hover:bg-gray-50/50"
+                                    >
+                                      <td className="p-2.5 pl-4 text-gray-500 font-mono">
+                                        {p.skuCodigo || "S/N"}
+                                      </td>
+                                      <td className="p-2.5 font-semibold text-gray-800">
+                                        {p.tipoRopa}
+                                      </td>
+                                      <td className="p-2.5 text-gray-600">
+                                        {p.color}{" "}
+                                        <span className="text-gray-300 mx-1">
+                                          |
+                                        </span>{" "}
+                                        {p.talla}
+                                      </td>
+                                      <td className="p-2.5 text-[10px] text-gray-500">
+                                        {p.observacion
+                                          ? `Obs: ${p.observacion}`
+                                          : p.bordado
+                                            ? `Bordado: ${p.bordado}`
+                                            : "-"}
+                                      </td>
+                                      <td className="p-2.5 text-center font-black text-blue-700 pr-4 text-sm bg-blue-50/30">
+                                        {p.cantidad}
+                                      </td>
+                                    </tr>
+                                  ),
+                                )}
+                                {(!contrato.prendasEnEstaGuia ||
+                                  contrato.prendasEnEstaGuia.length === 0) && (
                                   <tr>
-                                    <td colSpan={5} className="p-4 text-center text-gray-400 italic">
-                                      No hay prendas registradas en este despacho.
+                                    <td
+                                      colSpan={5}
+                                      className="p-4 text-center text-gray-400 italic"
+                                    >
+                                      No hay prendas registradas en este
+                                      despacho.
                                     </td>
                                   </tr>
                                 )}
@@ -635,7 +769,7 @@ export default function HistorialDespachosPage() {
                 <FileSpreadsheet size={14} className="mr-1" /> Descargar Excel
               </Button>
             </div>
-            
+
             <Button
               variant="outline"
               size="sm"

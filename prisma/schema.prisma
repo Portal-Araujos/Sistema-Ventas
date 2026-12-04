@@ -158,6 +158,14 @@ model PermisoUsuario {
 }
 
 model Usuario {
+  campanasBilletes CampanaBilletes[] @relation("CampanaCreador")
+  lotesBilletes LoteBillete[] @relation("LoteCreador")
+  billetesAsignados BilletePromocional[] @relation("BilleteVendedor")
+  movimientosBilletesEjecutados MovimientoBillete[] @relation("MovimientoEjecutor")
+  movimientosBilletesOrigen MovimientoBillete[] @relation("MovimientoOrigen")
+  movimientosBilletesDestino MovimientoBillete[] @relation("MovimientoDestino")
+  canjesBilletes CanjeBillete[] @relation("CanjeCajero")
+
   id                     String               @id @default(uuid())
   rolId                  Int                  @map("rol_id")
   nombre                 String
@@ -196,6 +204,8 @@ model Usuario {
 }
 
 model Institution {
+  billetesPromocionales BilletePromocional[]
+
   id                 String              @id @default(uuid())
   nombre             String
   sostenimientoId    Int                 @map("sostenimiento_id")
@@ -289,6 +299,8 @@ model TipoCobro {
 }
 
 model Venta {
+  billetesPromocionales BilletePromocional[]
+
   id                String          @id @default(uuid())
   fechaVenta        DateTime        @default(now()) @map("fecha_venta")
   institucionId     String          @map("institucion_id")
@@ -345,6 +357,8 @@ model TipoGestion {
 }
 
 model CatalogoSKU {
+  canjesBilletes CanjeBillete[]
+
   id            Int     @id @default(autoincrement())
   codigo        String  @unique
   tipoRopa      String
@@ -358,6 +372,8 @@ model CatalogoSKU {
 }
 
 model Pedido {
+  billetesPromocionales BilletePromocional[]
+
   id                 String          @id @default(uuid())
   institucionId      String          @map("institucion_id")
   usuarioId          String          @map("usuario_id") // El vendedor que tomó el pedido
@@ -722,4 +738,129 @@ model MarketingFragmentoCarga {
   @@id([cargaTemporal, indice])
   @@index([createdAt])
   @@map("marketing_fragmentos_carga")
+}
+
+// Billetes promocionales: los registros existentes permanecen intactos.
+enum EstadoBillete {
+  DISPONIBLE
+  ASIGNADO
+  PENDIENTE_FACTURACION
+  ACTIVADO
+  BLOQUEADO
+  CANJEADO
+  ANULADO
+  EXTRAVIADO
+}
+
+enum TipoCaducidadBillete {
+  SIN_CADUCIDAD
+  FECHA_FIJA
+  DIAS_DESDE_ACTIVACION
+}
+
+model CampanaBilletes {
+  id String @id @default(uuid())
+  nombre String
+  activa Boolean @default(true)
+  porcentajeMaximo Decimal @map("porcentaje_maximo") @db.Decimal(5, 2)
+  montoMaximo Decimal @map("monto_maximo") @db.Decimal(12, 2)
+  alertaAuditoriaHoras Int @map("alerta_auditoria_horas")
+  compraBase Decimal @default(10) @map("compra_base") @db.Decimal(12, 2)
+  beneficioPorTramo Int @default(1) @map("beneficio_por_tramo")
+  creadoPorId String @map("creado_por_id")
+  creadoPor Usuario @relation("CampanaCreador", fields: [creadoPorId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at")
+  lotes LoteBillete[]
+  @@map("billetes_campanas")
+}
+
+model LoteBillete {
+  id String @id @default(uuid())
+  campanaId String @map("campana_id")
+  campana CampanaBilletes @relation(fields: [campanaId], references: [id], onDelete: Restrict)
+  denominacion Int
+  consecutivoInicio Int @map("consecutivo_inicio")
+  consecutivoFin Int @map("consecutivo_fin")
+  tipoCaducidad TipoCaducidadBillete @default(SIN_CADUCIDAD) @map("tipo_caducidad")
+  fechaCaducidad DateTime? @map("fecha_caducidad") @db.Date
+  diasCaducidad Int? @map("dias_caducidad")
+  creadoPorId String @map("creado_por_id")
+  creadoPor Usuario @relation("LoteCreador", fields: [creadoPorId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at")
+  billetes BilletePromocional[]
+  @@index([campanaId])
+  @@map("billetes_lotes")
+}
+
+model BilletePromocional {
+  id String @id @default(uuid())
+  codigo String @unique
+  denominacion Int
+  consecutivo Int
+  estado EstadoBillete @default(DISPONIBLE)
+  estadoAnteriorBloqueo EstadoBillete? @map("estado_anterior_bloqueo")
+  loteId String @map("lote_id")
+  lote LoteBillete @relation(fields: [loteId], references: [id], onDelete: Restrict)
+  vendedorActualId String? @map("vendedor_actual_id")
+  vendedorActual Usuario? @relation("BilleteVendedor", fields: [vendedorActualId], references: [id], onDelete: Restrict)
+  ventaId String? @map("venta_id")
+  venta Venta? @relation(fields: [ventaId], references: [id], onDelete: Restrict)
+  pedidoId String? @map("pedido_id")
+  pedido Pedido? @relation(fields: [pedidoId], references: [id], onDelete: Restrict)
+  institucionId String? @map("institucion_id")
+  institucion Institution? @relation(fields: [institucionId], references: [id], onDelete: Restrict)
+  clienteNombre String? @map("cliente_nombre")
+  clienteCedula String? @map("cliente_cedula")
+  montoVentaSnapshot Decimal? @map("monto_venta_snapshot") @db.Decimal(12, 2)
+  montoOtorgado Decimal? @map("monto_otorgado") @db.Decimal(12, 2)
+  porcentajeOtorgado Decimal? @map("porcentaje_otorgado") @db.Decimal(9, 4)
+  fechaActivacion DateTime? @map("fecha_activacion")
+  fechaCaducidad DateTime? @map("fecha_caducidad") @db.Date
+  motivoBloqueo String? @map("motivo_bloqueo") @db.Text
+  canjeId String? @map("canje_id")
+  canje CanjeBillete? @relation(fields: [canjeId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @map("created_at")
+  movimientos MovimientoBillete[]
+  @@unique([denominacion, consecutivo])
+  @@index([vendedorActualId, estado])
+  @@index([ventaId, estado])
+  @@index([pedidoId])
+  @@index([canjeId])
+  @@map("billetes_promocionales")
+}
+
+model MovimientoBillete {
+  id String @id @default(uuid())
+  billeteId String @map("billete_id")
+  billete BilletePromocional @relation(fields: [billeteId], references: [id], onDelete: Restrict)
+  tipoMovimiento String @map("tipo_movimiento")
+  estadoAnterior EstadoBillete? @map("estado_anterior")
+  estadoNuevo EstadoBillete? @map("estado_nuevo")
+  usuarioOrigenId String? @map("usuario_origen_id")
+  usuarioOrigen Usuario? @relation("MovimientoOrigen", fields: [usuarioOrigenId], references: [id], onDelete: Restrict)
+  usuarioDestinoId String? @map("usuario_destino_id")
+  usuarioDestino Usuario? @relation("MovimientoDestino", fields: [usuarioDestinoId], references: [id], onDelete: Restrict)
+  ejecutadoPorId String @map("ejecutado_por_id")
+  ejecutadoPor Usuario @relation("MovimientoEjecutor", fields: [ejecutadoPorId], references: [id], onDelete: Restrict)
+  novedad String? @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  @@index([billeteId, createdAt])
+  @@map("billetes_movimientos")
+}
+
+model CanjeBillete {
+  id String @id @default(uuid())
+  fechaReclamo DateTime @default(now()) @map("fecha_reclamo")
+  personaReclama String @map("persona_reclama")
+  telefono String
+  totalCanjeado Decimal @map("total_canjeado") @db.Decimal(12, 2)
+  descripcionEntrega String? @map("descripcion_entrega") @db.Text
+  novedad String? @db.Text
+  skuReferenciaId Int? @map("sku_referencia_id")
+  skuReferencia CatalogoSKU? @relation(fields: [skuReferenciaId], references: [id], onDelete: Restrict)
+  usuarioCajeroId String @map("usuario_cajero_id")
+  usuarioCajero Usuario @relation("CanjeCajero", fields: [usuarioCajeroId], references: [id], onDelete: Restrict)
+  billetes BilletePromocional[]
+  @@index([usuarioCajeroId, fechaReclamo])
+  @@map("billetes_canjes")
 }

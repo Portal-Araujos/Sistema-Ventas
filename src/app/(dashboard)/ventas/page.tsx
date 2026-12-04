@@ -1,15 +1,24 @@
 "use client";
 
-import { Allowed, usePermissions } from "@/components/shared/PermissionsProvider";
+import {
+  Allowed,
+  usePermissions,
+} from "@/components/shared/PermissionsProvider";
 
-import TicketAttachments, { pegarArchivosTicket } from "@/components/shared/TicketAttachments";
+import TicketAttachments, {
+  pegarArchivosTicket,
+} from "@/components/shared/TicketAttachments";
 
 import { tarjetaVenta, compararVentas } from "@/lib/ventas-tabla";
 import { ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import TicketAssignees from "@/components/shared/TicketAssignees";
 
 import React, { useState, useEffect, useRef } from "react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import * as XLSX from "xlsx";
 import {
   DollarSign,
@@ -27,7 +36,9 @@ import {
   Ticket,
   Database,
   UploadCloud,
-  Clock,X ,User,
+  Clock,
+  X,
+  User,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -97,11 +108,35 @@ export default function VentasPage() {
       }
     }
   }, []);
-  const [sortConfig, setSortConfig] = useState<{ key: string; direction: "asc" | "desc" } | null>(null);
-  const ordenarPor = (key: string) => { setSortConfig(prev => ({ key, direction: prev?.key === key && prev.direction === "asc" ? "desc" : "asc" })); setCurrentPage(1); };
-  const encabezadoOrden = (key: string, label: string) => <button type="button" className="inline-flex items-center gap-1 text-left hover:text-blue-700" onClick={() => ordenarPor(key)} title={`Ordenar por ${label}`} aria-label={`Ordenar por ${label}`}>
-    {label}{sortConfig?.key !== key ? <ArrowUpDown size={12} /> : sortConfig.direction === "asc" ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
-  </button>;
+  const [sortConfig, setSortConfig] = useState<{
+    key: string;
+    direction: "asc" | "desc";
+  } | null>(null);
+  const ordenarPor = (key: string) => {
+    setSortConfig((prev) => ({
+      key,
+      direction: prev?.key === key && prev.direction === "asc" ? "desc" : "asc",
+    }));
+    setCurrentPage(1);
+  };
+  const encabezadoOrden = (key: string, label: string) => (
+    <button
+      type="button"
+      className="inline-flex items-center gap-1 text-left hover:text-blue-700"
+      onClick={() => ordenarPor(key)}
+      title={`Ordenar por ${label}`}
+      aria-label={`Ordenar por ${label}`}
+    >
+      {label}
+      {sortConfig?.key !== key ? (
+        <ArrowUpDown size={12} />
+      ) : sortConfig.direction === "asc" ? (
+        <ArrowUp size={12} />
+      ) : (
+        <ArrowDown size={12} />
+      )}
+    </button>
+  );
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
   const [toastMsg, setToastMsg] = useState<{
@@ -144,7 +179,8 @@ export default function VentasPage() {
   });
 
   const [archivoTicketVenta, setArchivoTicketVenta] = useState<File[]>([]);
-  const [usuariosSeleccionadosTicket, setUsuariosSeleccionadosTicket] = useState<any[]>([]);
+  const [usuariosSeleccionadosTicket, setUsuariosSeleccionadosTicket] =
+    useState<any[]>([]);
   const hoyStr = new Date().toISOString().split("T")[0];
   const initialFormVenta = {
     id: "",
@@ -197,13 +233,13 @@ export default function VentasPage() {
     modalidad: "",
     escuela: "",
   });
-  
+
   const [isImportingBase, setIsImportingBase] = useState(false);
   const [baseConfirmModal, setBaseConfirmModal] = useState({
     open: false,
     nuevos: [] as any[],
     modificados: [] as any[],
-    mappedData: [] as any[]
+    mappedData: [] as any[],
   });
   const [modalBaseManual, setModalBaseManual] = useState(false);
   const [formBase, setFormBase] = useState({
@@ -218,41 +254,39 @@ export default function VentasPage() {
   const [showInstDropdown, setShowInstDropdown] = useState(false);
   const [resultadosInstModal, setResultadosInstModal] = useState<any[]>([]);
   const handleBuscarInstitucionModal = async (termino: string) => {
-  setSearchInstModal(termino);
+    setSearchInstModal(termino);
 
-  if (termino.trim().length < 2) {
-    setResultadosInstModal([]);
-    setShowInstDropdown(false);
+    if (termino.trim().length < 2) {
+      setResultadosInstModal([]);
+      setShowInstDropdown(false);
 
-    if (termino.trim() === "") {
-      setFormBase((prev) => ({
-        ...prev,
-        institucionId: "",
-      }));
+      if (termino.trim() === "") {
+        setFormBase((prev) => ({
+          ...prev,
+          institucionId: "",
+        }));
+      }
+
+      return;
     }
 
-    return;
-  }
+    try {
+      const res = await fetch(
+        `/api/instituciones?selector=ventas&search=${encodeURIComponent(termino)}&limit=50`,
+      );
 
-  try {
-    const res = await fetch(
-      `/api/instituciones?selector=ventas&search=${encodeURIComponent(termino)}&limit=50`,
-    );
+      const json = await res.json();
 
-    const json = await res.json();
+      const lista = Array.isArray(json) ? json : json.data || [];
 
-    const lista = Array.isArray(json)
-      ? json
-      : json.data || [];
-
-    setResultadosInstModal(lista);
-    setShowInstDropdown(true);
-  } catch (error) {
-    console.error("Error buscando institución:", error);
-    setResultadosInstModal([]);
-    setShowInstDropdown(false);
-  }
-};
+      setResultadosInstModal(lista);
+      setShowInstDropdown(true);
+    } catch (error) {
+      console.error("Error buscando institución:", error);
+      setResultadosInstModal([]);
+      setShowInstDropdown(false);
+    }
+  };
   const handleOpenCreateBase = () => {
     setFormBase({
       id: "",
@@ -341,7 +375,13 @@ export default function VentasPage() {
 
       setVentas(Array.isArray(dataVentas) ? dataVentas : []);
       setCatalogos(dataCat);
-      setInstitucionesDisponibles(Array.isArray(dataInst) ? dataInst : Array.isArray(dataInst.data) ? dataInst.data : []);
+      setInstitucionesDisponibles(
+        Array.isArray(dataInst)
+          ? dataInst
+          : Array.isArray(dataInst.data)
+            ? dataInst.data
+            : [],
+      );
       setDepartamentos(Array.isArray(dataDeptos) ? dataDeptos : []);
 
       if (dataCat.userRol) setUserRol(dataCat.userRol);
@@ -354,7 +394,7 @@ export default function VentasPage() {
   const cargarBaseConsultas = async (search = "") => {
     try {
       const res = await fetch(
-        `/api/base-consultas?search=${encodeURIComponent(search)}&limit=100`
+        `/api/base-consultas?search=${encodeURIComponent(search)}&limit=100`,
       );
 
       const data = await res.json();
@@ -366,15 +406,15 @@ export default function VentasPage() {
   };
 
   useEffect(() => {
-  if (activeTab !== "base") return;
+    if (activeTab !== "base") return;
 
-  const timer = setTimeout(() => {
-    cargarBaseConsultas(searchBase);
-    setCurrentPageBase(1);
-  }, 300);
+    const timer = setTimeout(() => {
+      cargarBaseConsultas(searchBase);
+      setCurrentPageBase(1);
+    }, 300);
 
-  return () => clearTimeout(timer);
-}, [searchBase, activeTab]);
+    return () => clearTimeout(timer);
+  }, [searchBase, activeTab]);
 
   const handleUploadBaseExcel = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -423,24 +463,37 @@ export default function VentasPage() {
   // 2. Transforma la data, cruza con la base de datos y MUESTRA RESUMEN DE CAMBIOS
   const analizarCambiosExcel = () => {
     if (!baseMapping.identificacion || !baseMapping.nombres) {
-      return showToast("alerta", "Es obligatorio enlazar la Identificación y los Nombres.");
+      return showToast(
+        "alerta",
+        "Es obligatorio enlazar la Identificación y los Nombres.",
+      );
     }
 
-    const mappedData = baseRawData.map((row) => ({
-      identificacion: String(row[baseMapping.identificacion] || "").trim(),
-      nombres: String(row[baseMapping.nombres] || "").trim(),
-      liquidoPagar: baseMapping.liquidoPagar ? parseFloat(row[baseMapping.liquidoPagar]) || 0 : 0,
-      modalidad: baseMapping.modalidad ? String(row[baseMapping.modalidad] || "").trim() : "",
-      escuela: baseMapping.escuela ? String(row[baseMapping.escuela] || "").trim() : "",
-    })).filter(r => r.identificacion && r.nombres); // Filtramos filas vacías
+    const mappedData = baseRawData
+      .map((row) => ({
+        identificacion: String(row[baseMapping.identificacion] || "").trim(),
+        nombres: String(row[baseMapping.nombres] || "").trim(),
+        liquidoPagar: baseMapping.liquidoPagar
+          ? parseFloat(row[baseMapping.liquidoPagar]) || 0
+          : 0,
+        modalidad: baseMapping.modalidad
+          ? String(row[baseMapping.modalidad] || "").trim()
+          : "",
+        escuela: baseMapping.escuela
+          ? String(row[baseMapping.escuela] || "").trim()
+          : "",
+      }))
+      .filter((r) => r.identificacion && r.nombres); // Filtramos filas vacías
 
     const nuevos: any[] = [];
     const modificados: any[] = [];
 
     // Cruzamos la data contra lo que ya está en pantalla (baseConsultas)
-    mappedData.forEach(excelRow => {
-      const clienteBD = baseConsultas.find(c => String(c.identificacion).trim() === excelRow.identificacion);
-      
+    mappedData.forEach((excelRow) => {
+      const clienteBD = baseConsultas.find(
+        (c) => String(c.identificacion).trim() === excelRow.identificacion,
+      );
+
       if (clienteBD) {
         const saldoAnterior = parseFloat(clienteBD.liquidoPagar) || 0;
         // Solo avisamos si el saldo realmente cambia
@@ -449,7 +502,7 @@ export default function VentasPage() {
             identificacion: excelRow.identificacion,
             nombres: excelRow.nombres,
             saldoAnterior: saldoAnterior,
-            saldoNuevo: excelRow.liquidoPagar
+            saldoNuevo: excelRow.liquidoPagar,
           });
         }
       } else {
@@ -473,7 +526,7 @@ export default function VentasPage() {
 
       if (!res.ok) throw new Error();
       showToast("exito", "Base de datos actualizada con éxito.");
-      setBaseConfirmModal(prev => ({ ...prev, open: false }));
+      setBaseConfirmModal((prev) => ({ ...prev, open: false }));
       cargarBaseConsultas();
     } catch (error) {
       showToast("error", "Hubo un error procesando el Excel en el servidor.");
@@ -593,9 +646,15 @@ export default function VentasPage() {
       const res = await fetch("/api/ventas", {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formVenta, ...(!puedeValidar ? { observacionesFact: undefined, verificacionFact: undefined } : {}) }),
+        body: JSON.stringify({
+          ...formVenta,
+          ...(!puedeValidar
+            ? { observacionesFact: undefined, verificacionFact: undefined }
+            : {}),
+        }),
       });
-      const result = await res.json(); if (!res.ok) throw new Error(result.error || "No se pudo guardar");
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || "No se pudo guardar");
       setOpenCreate(false);
       setFormVenta(initialFormVenta);
       showToast(
@@ -606,7 +665,10 @@ export default function VentasPage() {
       );
       cargarDatos();
     } catch (e: any) {
-      showToast("error", e instanceof Error ? e.message : "Hubo un problema al guardar.");
+      showToast(
+        "error",
+        e instanceof Error ? e.message : "Hubo un problema al guardar.",
+      );
     } finally {
       setSaving(false);
     }
@@ -633,7 +695,9 @@ export default function VentasPage() {
           verificacionFact: factData.verificacionFact,
         }),
       });
-      const result = await res.json(); if (!res.ok) throw new Error(result.error || "No se pudo guardar la auditoría");
+      const result = await res.json();
+      if (!res.ok)
+        throw new Error(result.error || "No se pudo guardar la auditoría");
       setFactModal({ open: false, venta: null });
       showToast("exito", "Auditoría guardada con éxito.");
       cargarDatos();
@@ -654,17 +718,21 @@ export default function VentasPage() {
       institucionNombre: v.institucionNombre,
       asignadoNombre: v.vendedorNombre,
       fechaLimite: "",
-
     });
   };
 
   const handleCrearTicket = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!ticketModal.tipo) return showToast("alerta", "Selecciona el Área Responsable");
-    if (!ticketModal.fechaLimite) return showToast("alerta", "Selecciona la Fecha Límite de resolución");
-    
+    if (!ticketModal.tipo)
+      return showToast("alerta", "Selecciona el Área Responsable");
+    if (!ticketModal.fechaLimite)
+      return showToast("alerta", "Selecciona la Fecha Límite de resolución");
+
     if (!ticketModal.mensajeInicial.trim() && !archivoTicketVenta.length) {
-      return showToast("alerta", "Escribe las instrucciones o adjunta un archivo");
+      return showToast(
+        "alerta",
+        "Escribe las instrucciones o adjunta un archivo",
+      );
     }
 
     setSaving(true);
@@ -676,18 +744,25 @@ export default function VentasPage() {
       formData.append("prioridad", ticketModal.prioridad);
       formData.append("asunto", ticketModal.asunto);
       formData.append("fechaLimite", ticketModal.fechaLimite);
-      
+
       // Unimos el asignado automático con los extra que el usuario elija
-      const todosAsignados = Array.from(new Set([...ticketModal.asignadosIds, ...usuariosSeleccionadosTicket.map(u => u.id)]));
+      const todosAsignados = Array.from(
+        new Set([
+          ...ticketModal.asignadosIds,
+          ...usuariosSeleccionadosTicket.map((u) => u.id),
+        ]),
+      );
       formData.append("asignadosIds", JSON.stringify(todosAsignados));
 
-      const textoInicial = ticketModal.mensajeInicial.trim() 
-        ? ticketModal.mensajeInicial 
-        : (archivoTicketVenta[0]?.type.startsWith("audio/") ? "🎵 Nota de voz de solicitud" : "📎 Archivo adjunto enviado");
-      
+      const textoInicial = ticketModal.mensajeInicial.trim()
+        ? ticketModal.mensajeInicial
+        : archivoTicketVenta[0]?.type.startsWith("audio/")
+          ? "🎵 Nota de voz de solicitud"
+          : "📎 Archivo adjunto enviado";
+
       formData.append("mensajeInicial", textoInicial);
 
-      archivoTicketVenta.forEach(file => formData.append("file", file));
+      archivoTicketVenta.forEach((file) => formData.append("file", file));
 
       const res = await fetch("/api/tickets", {
         method: "POST",
@@ -695,12 +770,20 @@ export default function VentasPage() {
       });
 
       if (res.ok) {
-        setTicketModal((prev) => ({ ...prev, open: false, mensajeInicial: "", fechaLimite: "" }));
+        setTicketModal((prev) => ({
+          ...prev,
+          open: false,
+          mensajeInicial: "",
+          fechaLimite: "",
+        }));
         setArchivoTicketVenta([]);
         setUsuariosSeleccionadosTicket([]);
         showToast("exito", "¡Ticket generado y asignado!");
       } else {
-        showToast("error", "Error al crear el ticket (Verifica el formato del archivo)");
+        showToast(
+          "error",
+          "Error al crear el ticket (Verifica el formato del archivo)",
+        );
       }
     } catch (error) {
       showToast("error", "Error de conexión");
@@ -722,10 +805,18 @@ export default function VentasPage() {
       )
     : [];
 
-  const kpiPendientes = ventas.filter(v => tarjetaVenta(v) === "Pendientes").length;
-  const kpiNovedades = ventas.filter(v => tarjetaVenta(v) === "Novedades").length;
-  const kpiAprobadas = ventas.filter(v => tarjetaVenta(v) === "Aprobadas").length;
-  let ventasFiltradas = ventas.filter(v => filtroTarjeta === "Todas" || tarjetaVenta(v) === filtroTarjeta);
+  const kpiPendientes = ventas.filter(
+    (v) => tarjetaVenta(v) === "Pendientes",
+  ).length;
+  const kpiNovedades = ventas.filter(
+    (v) => tarjetaVenta(v) === "Novedades",
+  ).length;
+  const kpiAprobadas = ventas.filter(
+    (v) => tarjetaVenta(v) === "Aprobadas",
+  ).length;
+  let ventasFiltradas = ventas.filter(
+    (v) => filtroTarjeta === "Todas" || tarjetaVenta(v) === filtroTarjeta,
+  );
 
   if (searchTerm) {
     const termino = searchTerm
@@ -760,7 +851,10 @@ export default function VentasPage() {
     ventasFiltradas = ventasFiltradas.filter(
       (v) => v.mesCobro === filtros.mesCobro,
     );
-  if (sortConfig) ventasFiltradas = [...ventasFiltradas].sort((a, b) => compararVentas(a, b, sortConfig.key, sortConfig.direction));
+  if (sortConfig)
+    ventasFiltradas = [...ventasFiltradas].sort((a, b) =>
+      compararVentas(a, b, sortConfig.key, sortConfig.direction),
+    );
   const totalPages = Math.max(
     1,
     Math.ceil(ventasFiltradas.length / itemsPerPage),
@@ -828,13 +922,15 @@ export default function VentasPage() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Allowed permission="ventas:exportar"><Button
-                  variant="outline"
-                  onClick={exportarExcel}
-                  className="text-blue-700 border-blue-200 hover:bg-blue-50"
-                >
-                  <Download size={16} className="mr-2" /> Exportar a Excel
-                </Button></Allowed>
+                <Allowed permission="ventas:exportar">
+                  <Button
+                    variant="outline"
+                    onClick={exportarExcel}
+                    className="text-blue-700 border-blue-200 hover:bg-blue-50"
+                  >
+                    <Download size={16} className="mr-2" /> Exportar a Excel
+                  </Button>
+                </Allowed>
                 {can("ventas:validar_masivo") && (
                   <>
                     <input
@@ -844,24 +940,28 @@ export default function VentasPage() {
                       ref={fileInputRef}
                       onChange={handleFileUpload}
                     />
-                    <Allowed permission="ventas:validar_masivo"><Button
-                      variant="outline"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="text-emerald-700 border-emerald-200 hover:bg-emerald-50"
-                    >
-                      <Upload size={16} className="mr-2" /> Validar Masivo
-                    </Button></Allowed>
+                    <Allowed permission="ventas:validar_masivo">
+                      <Button
+                        variant="outline"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                      >
+                        <Upload size={16} className="mr-2" /> Validar Masivo
+                      </Button>
+                    </Allowed>
                   </>
                 )}
-                <Allowed permission="ventas:crear"><Button
-                  onClick={() => {
-                    setFormVenta(initialFormVenta);
-                    setOpenCreate(true);
-                  }}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                >
-                  <Plus size={18} className="mr-1" /> Registrar Venta
-                </Button></Allowed>
+                <Allowed permission="ventas:crear">
+                  <Button
+                    onClick={() => {
+                      setFormVenta(initialFormVenta);
+                      setOpenCreate(true);
+                    }}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                  >
+                    <Plus size={18} className="mr-1" /> Registrar Venta
+                  </Button>
+                </Allowed>
               </div>
             </div>
 
@@ -938,25 +1038,25 @@ export default function VentasPage() {
                   />
                 </div>
               </div>
-                <div>
-                  <Label className="text-[11px] font-bold text-gray-500">
-                    Vendedor
-                  </Label>
-                  <select
-                    className="w-full h-9 border rounded-md px-2 text-xs mt-1 bg-white outline-none"
-                    value={filtros.vendedorNombre}
-                    onChange={(e) =>
-                      setFiltros({ ...filtros, vendedorNombre: e.target.value })
-                    }
-                  >
-                    <option value="">Todos los Vendedores</option>
-                    {vendedoresUnicos.map((v) => (
-                      <option key={v as string} value={v as string}>
-                        {v as string}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div>
+                <Label className="text-[11px] font-bold text-gray-500">
+                  Vendedor
+                </Label>
+                <select
+                  className="w-full h-9 border rounded-md px-2 text-xs mt-1 bg-white outline-none"
+                  value={filtros.vendedorNombre}
+                  onChange={(e) =>
+                    setFiltros({ ...filtros, vendedorNombre: e.target.value })
+                  }
+                >
+                  <option value="">Todos los Vendedores</option>
+                  {vendedoresUnicos.map((v) => (
+                    <option key={v as string} value={v as string}>
+                      {v as string}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div>
                 <Label className="text-[11px] font-bold text-gray-500">
                   Estado Contrato
@@ -1022,16 +1122,22 @@ export default function VentasPage() {
                 <TableHeader className="bg-gray-50/80">
                   <TableRow>
                     <TableHead className="font-semibold text-gray-700 w-44">
-                      {encabezadoOrden("numContrato", "Contrato")}<br />{encabezadoOrden("institucionNombre", "Escuela")}
+                      {encabezadoOrden("numContrato", "Contrato")}
+                      <br />
+                      {encabezadoOrden("institucionNombre", "Escuela")}
                     </TableHead>
                     <TableHead className="font-semibold text-gray-700 w-36">
-                      {encabezadoOrden("vendedorNombre", "Vendedor")}<br />{encabezadoOrden("fechaVentaISO", "Fecha")}
+                      {encabezadoOrden("vendedorNombre", "Vendedor")}
+                      <br />
+                      {encabezadoOrden("fechaVentaISO", "Fecha")}
                     </TableHead>
                     <TableHead className="font-semibold text-gray-700 w-40">
                       {encabezadoOrden("nombreCliente", "Cliente / Cédula")}
                     </TableHead>
                     <TableHead className="font-semibold text-gray-700 text-center w-32">
-                      {encabezadoOrden("valorContrato", "Valor")}<br />{encabezadoOrden("cuotaMensual", "Cuota")}
+                      {encabezadoOrden("valorContrato", "Valor")}
+                      <br />
+                      {encabezadoOrden("cuotaMensual", "Cuota")}
                     </TableHead>
                     <TableHead className="font-semibold text-gray-700 text-center w-28">
                       {encabezadoOrden("mesCobro", "Cobro / Mes")}
@@ -1046,7 +1152,9 @@ export default function VentasPage() {
                       {encabezadoOrden("observacionesFact", "Observaciones")}
                     </TableHead>
                     <TableHead className="font-semibold text-gray-700 text-center w-32">
-                      {encabezadoOrden("prendas", "Prendas")}<br />{encabezadoOrden("prendas", "Bordado")}
+                      {encabezadoOrden("prendas", "Prendas")}
+                      <br />
+                      {encabezadoOrden("prendas", "Bordado")}
                     </TableHead>
                     <TableHead className="font-semibold text-gray-700 text-center w-36">
                       {encabezadoOrden("fechaDespacho", "Fecha Despacho")}
@@ -1101,14 +1209,27 @@ export default function VentasPage() {
 
                         {/*  NUEVA CELDA: CLIENTE Y CÉDULA  */}
                         <TableCell className="w-40 align-middle">
-                          <div className="text-xs font-bold text-gray-900 truncate" title={v.nombreCliente}>
+                          <div
+                            className="text-xs font-bold text-gray-900 truncate"
+                            title={v.nombreCliente}
+                          >
                             {v.nombreCliente || "Sin Cliente"}
                           </div>
                           <div className="text-[10px] text-gray-900 font-mono mt-0.5 flex items-center gap-1">
                             {v.tieneCedula ? (
-                              <Badge variant="outline" className="text-[9px] px-1 py-0 bg-emerald-50 text-emerald-700 border-emerald-200">C.I.</Badge>
+                              <Badge
+                                variant="outline"
+                                className="text-[9px] px-1 py-0 bg-emerald-50 text-emerald-700 border-emerald-200"
+                              >
+                                C.I.
+                              </Badge>
                             ) : (
-                              <Badge variant="outline" className="text-[9px] px-1 py-0 bg-red-50 text-red-700 border-red-200">S/C</Badge>
+                              <Badge
+                                variant="outline"
+                                className="text-[9px] px-1 py-0 bg-red-50 text-red-700 border-red-200"
+                              >
+                                S/C
+                              </Badge>
                             )}
                             {v.numeroCedula || "No registrada"}
                           </div>
@@ -1166,13 +1287,16 @@ export default function VentasPage() {
                         <TableCell className="text-center w-32 align-middle">
                           <Popover>
                             <PopoverTrigger asChild>
-                              <Badge variant="outline" className="cursor-pointer bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200 text-[10px] font-bold transition-colors">
+                              <Badge
+                                variant="outline"
+                                className="cursor-pointer bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200 text-[10px] font-bold transition-colors"
+                              >
                                 Ver {v.prendas?.length || 0} prendas
                               </Badge>
                             </PopoverTrigger>
-                            <PopoverContent 
-                              side="top" 
-                              align="center" 
+                            <PopoverContent
+                              side="top"
+                              align="center"
                               className="w-64 bg-gray-900 text-white border-gray-800 p-3 shadow-2xl z-9999"
                             >
                               <p className="font-bold text-blue-300 mb-2 border-b border-gray-700 pb-1 text-left text-xs">
@@ -1180,17 +1304,41 @@ export default function VentasPage() {
                               </p>
                               <div className="space-y-2 max-h-48 overflow-y-auto text-left hide-scrollbar pr-1">
                                 {v.prendas?.map((p: any, idx: number) => (
-                                  <div key={idx} className="border-b border-gray-700 pb-2 last:border-0 last:pb-0">
+                                  <div
+                                    key={idx}
+                                    className="border-b border-gray-700 pb-2 last:border-0 last:pb-0"
+                                  >
                                     <p className="font-bold text-gray-200 text-[11px] leading-tight">
-                                      {p.tipoRopa} <span className="font-normal text-gray-400">({p.color} - {p.talla})</span>
+                                      {p.tipoRopa}{" "}
+                                      <span className="font-normal text-gray-400">
+                                        ({p.color} - {p.talla})
+                                      </span>
                                     </p>
-                                    {(p.bordado || p.observacion) ? (
+                                    {p.bordado || p.observacion ? (
                                       <div className="pl-2 mt-1 border-l-2 border-blue-500 space-y-0.5">
-                                        {p.bordado && <p className="text-[10px] text-blue-200">🧵 <span className="font-semibold text-white">Bordado:</span> {p.bordado}</p>}
-                                        {p.observacion && <p className="text-[10px] text-amber-200">⚠️ <span className="font-semibold text-white">Obs:</span> {p.observacion}</p>}
+                                        {p.bordado && (
+                                          <p className="text-[10px] text-blue-200">
+                                            🧵{" "}
+                                            <span className="font-semibold text-white">
+                                              Bordado:
+                                            </span>{" "}
+                                            {p.bordado}
+                                          </p>
+                                        )}
+                                        {p.observacion && (
+                                          <p className="text-[10px] text-amber-200">
+                                            ⚠️{" "}
+                                            <span className="font-semibold text-white">
+                                              Obs:
+                                            </span>{" "}
+                                            {p.observacion}
+                                          </p>
+                                        )}
                                       </div>
                                     ) : (
-                                      <p className="text-[9px] text-gray-500 italic pl-2 mt-0.5">Prenda estándar (Sin bordado)</p>
+                                      <p className="text-[9px] text-gray-500 italic pl-2 mt-0.5">
+                                        Prenda estándar (Sin bordado)
+                                      </p>
                                     )}
                                   </div>
                                 ))}
@@ -1199,56 +1347,64 @@ export default function VentasPage() {
                           </Popover>
                         </TableCell>
                         <TableCell className="text-center w-36 align-middle">
-                          <span className={`text-[10px] font-bold px-2 py-1 rounded border inline-block text-center whitespace-nowrap ${
-                            v.fechaDespacho 
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200" 
-                              : "bg-gray-50 text-gray-400 border-gray-200 italic"
-                          }`}>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-1 rounded border inline-block text-center whitespace-nowrap ${
+                              v.fechaDespacho
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : "bg-gray-50 text-gray-400 border-gray-200 italic"
+                            }`}
+                          >
                             {v.fechaDespacho || "Sin fecha de despacho"}
                           </span>
                         </TableCell>
                         <TableCell className="text-center w-32">
                           <div className="flex justify-center gap-1">
-                            <Allowed permission="tickets:crear"><Button
-                              variant="outline"
-                              size="sm"
-                              className="h-8 w-8 text-amber-600 border-amber-200 hover:bg-amber-50 p-0"
-                              onClick={() => handleOpenTicket(v)}
-                              title="Crear Ticket de Novedad"
-                            >
-                              <Ticket size={14} />
-                            </Button></Allowed>
-                            <Allowed permission="ventas:editar"><Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 text-blue-600 hover:bg-blue-50 p-0"
-                              onClick={() => handleOpenEdit(v)}
-                              title="Editar Contrato"
-                            >
-                              <Pencil size={14} />
-                            </Button></Allowed>
-                            {puedeValidar && (
-                              <Allowed permission="ventas:validar"><Button
+                            <Allowed permission="tickets:crear">
+                              <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-8 text-xs text-primary border-primary/30 px-2"
-                                onClick={() => {
-                                  setFactData({
-                                    observacionesFact:
-                                      v.observacionesFact ===
-                                      "Sin observaciones"
-                                        ? ""
-                                        : v.observacionesFact,
-                                    verificacionFact:
-                                      v.verificacionFact === "Sin validar"
-                                        ? ""
-                                        : v.verificacionFact,
-                                  });
-                                  setFactModal({ open: true, venta: v });
-                                }}
+                                className="h-8 w-8 text-amber-600 border-amber-200 hover:bg-amber-50 p-0"
+                                onClick={() => handleOpenTicket(v)}
+                                title="Crear Ticket de Novedad"
                               >
-                                <Edit3  /> Auditar
-                              </Button></Allowed>
+                                <Ticket size={14} />
+                              </Button>
+                            </Allowed>
+                            <Allowed permission="ventas:editar">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 text-blue-600 hover:bg-blue-50 p-0"
+                                onClick={() => handleOpenEdit(v)}
+                                title="Editar Contrato"
+                              >
+                                <Pencil size={14} />
+                              </Button>
+                            </Allowed>
+                            {puedeValidar && (
+                              <Allowed permission="ventas:validar">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 text-xs text-primary border-primary/30 px-2"
+                                  onClick={() => {
+                                    setFactData({
+                                      observacionesFact:
+                                        v.observacionesFact ===
+                                        "Sin observaciones"
+                                          ? ""
+                                          : v.observacionesFact,
+                                      verificacionFact:
+                                        v.verificacionFact === "Sin validar"
+                                          ? ""
+                                          : v.verificacionFact,
+                                    });
+                                    setFactModal({ open: true, venta: v });
+                                  }}
+                                >
+                                  <Edit3 /> Auditar
+                                </Button>
+                              </Allowed>
                             )}
                           </div>
                         </TableCell>
@@ -1310,13 +1466,17 @@ export default function VentasPage() {
 
               {can("base_consultas:crear") && (
                 <div className="flex gap-2">
-                  <Allowed permission="ventas:crear"><Allowed permission="base_consultas:crear"><Button
-                    variant="outline"
-                    onClick={handleOpenCreateBase}
-                    className="bg-primary hover:bg-primary/90 text-white font-bold shadow-sm"
-                  >
-                    <Plus className="mr-1" size={16} /> Nuevo Manual
-                  </Button></Allowed></Allowed>
+                  <Allowed permission="ventas:crear">
+                    <Allowed permission="base_consultas:crear">
+                      <Button
+                        variant="outline"
+                        onClick={handleOpenCreateBase}
+                        className="bg-primary hover:bg-primary/90 text-white font-bold shadow-sm"
+                      >
+                        <Plus className="mr-1" size={16} /> Nuevo Manual
+                      </Button>
+                    </Allowed>
+                  </Allowed>
                   <input
                     type="file"
                     accept=".xlsx, .xls"
@@ -1324,14 +1484,16 @@ export default function VentasPage() {
                     ref={fileBaseRef}
                     onChange={handleUploadBaseExcel}
                   />
-                  <Allowed permission="base_consultas:crear"><Button
-                    onClick={() => fileBaseRef.current?.click()}
-                    disabled={uploadingBase}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md"
-                  >
-                    <UploadCloud className="mr-2" size={18} />{" "}
-                    {uploadingBase ? "Procesando..." : "Subir Base (Excel)"}
-                  </Button></Allowed>
+                  <Allowed permission="base_consultas:crear">
+                    <Button
+                      onClick={() => fileBaseRef.current?.click()}
+                      disabled={uploadingBase}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md"
+                    >
+                      <UploadCloud className="mr-2" size={18} />{" "}
+                      {uploadingBase ? "Procesando..." : "Subir Base (Excel)"}
+                    </Button>
+                  </Allowed>
                 </div>
               )}
             </div>
@@ -1423,15 +1585,17 @@ export default function VentasPage() {
                           ${cliente.liquidoPagar.toFixed(2)}
                         </TableCell>
                         <TableCell className="text-center">
-                          <Allowed permission="base_consultas:editar"><Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-8 text-red-600 hover:bg-red-50 p-0"
-                            onClick={() => handleOpenEditBase(cliente)}
-                            title="Editar Cliente / Vincular Escuela"
-                          >
-                            <Pencil size={14} />
-                          </Button></Allowed>
+                          <Allowed permission="base_consultas:editar">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-8 text-red-600 hover:bg-red-50 p-0"
+                              onClick={() => handleOpenEditBase(cliente)}
+                              title="Editar Cliente / Vincular Escuela"
+                            >
+                              <Pencil size={14} />
+                            </Button>
+                          </Allowed>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -1668,45 +1832,57 @@ export default function VentasPage() {
             >
               Cancelar
             </Button>
-            <Allowed permission="base_consultas:crear"><Button
-              size="sm"
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-              onClick={analizarCambiosExcel}
-              disabled={
-                isImportingBase ||
-                !baseMapping.identificacion ||
-                !baseMapping.nombres
-              }
-            >
-              {isImportingBase ? "Importando..." : "Subir Base de Datos"}
-            </Button></Allowed>
+            <Allowed permission="base_consultas:crear">
+              <Button
+                size="sm"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                onClick={analizarCambiosExcel}
+                disabled={
+                  isImportingBase ||
+                  !baseMapping.identificacion ||
+                  !baseMapping.nombres
+                }
+              >
+                {isImportingBase ? "Importando..." : "Subir Base de Datos"}
+              </Button>
+            </Allowed>
           </DialogFooter>
         </DialogContent>
       </Dialog>
       {/*  NUEVO MODAL: RESUMEN DE CAMBIOS ANTES DE GUARDAR  */}
-      <Dialog open={baseConfirmModal.open} onOpenChange={(val) => !isImportingBase && setBaseConfirmModal(prev => ({...prev, open: val}))}>
+      <Dialog
+        open={baseConfirmModal.open}
+        onOpenChange={(val) =>
+          !isImportingBase &&
+          setBaseConfirmModal((prev) => ({ ...prev, open: val }))
+        }
+      >
         <DialogContent className="sm:max-w-3xl bg-white p-6 rounded-xl max-h-[90vh] flex flex-col">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
               <Database className="text-emerald-600" /> Resumen de Actualización
             </DialogTitle>
           </DialogHeader>
-          
+
           <div className="flex-1 overflow-y-auto space-y-5 mt-2 pr-2">
             <p className="text-sm text-gray-600 font-medium">
-              Por favor revisa el impacto que tendrá este Excel en la base de datos antes de confirmar:
+              Por favor revisa el impacto que tendrá este Excel en la base de
+              datos antes de confirmar:
             </p>
 
             {/* SECCIÓN 1: Saldos Modificados */}
             <div className="bg-amber-50 rounded-xl border border-amber-200 overflow-hidden">
               <div className="p-3 bg-amber-100/50 border-b border-amber-200 flex justify-between items-center">
                 <h3 className="text-sm font-bold text-amber-900 flex items-center gap-2">
-                  <AlertCircle size={16}/> {baseConfirmModal.modificados.length} Saldos Cambiarán
+                  <AlertCircle size={16} />{" "}
+                  {baseConfirmModal.modificados.length} Saldos Cambiarán
                 </h3>
               </div>
               <div className="max-h-40 overflow-y-auto p-2">
                 {baseConfirmModal.modificados.length === 0 ? (
-                  <p className="text-xs text-amber-700 p-2 italic text-center">Ningún saldo existente será modificado.</p>
+                  <p className="text-xs text-amber-700 p-2 italic text-center">
+                    Ningún saldo existente será modificado.
+                  </p>
                 ) : (
                   <table className="w-full text-left text-xs">
                     <thead className="text-amber-800 border-b border-amber-200/50">
@@ -1719,11 +1895,20 @@ export default function VentasPage() {
                     </thead>
                     <tbody>
                       {baseConfirmModal.modificados.map((m, i) => (
-                        <tr key={i} className="border-b border-amber-100 last:border-0 hover:bg-amber-100/50">
+                        <tr
+                          key={i}
+                          className="border-b border-amber-100 last:border-0 hover:bg-amber-100/50"
+                        >
                           <td className="p-2 font-mono">{m.identificacion}</td>
-                          <td className="p-2 font-bold truncate max-w-150px">{m.nombres}</td>
-                          <td className="p-2 text-right text-gray-500 line-through">${m.saldoAnterior.toFixed(2)}</td>
-                          <td className="p-2 text-right font-black text-amber-600">${m.saldoNuevo.toFixed(2)}</td>
+                          <td className="p-2 font-bold truncate max-w-150px">
+                            {m.nombres}
+                          </td>
+                          <td className="p-2 text-right text-gray-500 line-through">
+                            ${m.saldoAnterior.toFixed(2)}
+                          </td>
+                          <td className="p-2 text-right font-black text-amber-600">
+                            ${m.saldoNuevo.toFixed(2)}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -1734,12 +1919,15 @@ export default function VentasPage() {
             <div className="bg-emerald-50 rounded-xl border border-emerald-200 overflow-hidden">
               <div className="p-3 bg-emerald-100/50 border-b border-emerald-200 flex justify-between items-center">
                 <h3 className="text-sm font-bold text-emerald-900 flex items-center gap-2">
-                  <Plus size={16}/> {baseConfirmModal.nuevos.length} Nuevos Clientes Detectados
+                  <Plus size={16} /> {baseConfirmModal.nuevos.length} Nuevos
+                  Clientes Detectados
                 </h3>
               </div>
               <div className="max-h-40 overflow-y-auto p-2">
                 {baseConfirmModal.nuevos.length === 0 ? (
-                  <p className="text-xs text-emerald-700 p-2 italic text-center">No se creará ningún cliente nuevo.</p>
+                  <p className="text-xs text-emerald-700 p-2 italic text-center">
+                    No se creará ningún cliente nuevo.
+                  </p>
                 ) : (
                   <table className="w-full text-left text-xs">
                     <thead className="text-emerald-800 border-b border-emerald-200/50">
@@ -1751,10 +1939,17 @@ export default function VentasPage() {
                     </thead>
                     <tbody>
                       {baseConfirmModal.nuevos.slice(0, 50).map((n, i) => (
-                        <tr key={i} className="border-b border-emerald-100 last:border-0 hover:bg-emerald-100/50">
+                        <tr
+                          key={i}
+                          className="border-b border-emerald-100 last:border-0 hover:bg-emerald-100/50"
+                        >
                           <td className="p-2 font-mono">{n.identificacion}</td>
-                          <td className="p-2 font-bold truncate max-w-200px">{n.nombres}</td>
-                          <td className="p-2 text-right font-black text-emerald-600">${n.liquidoPagar.toFixed(2)}</td>
+                          <td className="p-2 font-bold truncate max-w-200px">
+                            {n.nombres}
+                          </td>
+                          <td className="p-2 text-right font-black text-emerald-600">
+                            ${n.liquidoPagar.toFixed(2)}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -1764,12 +1959,26 @@ export default function VentasPage() {
             </div>
           </div>
           <DialogFooter className="mt-4 pt-4 border-t flex justify-end gap-2 shrink-0">
-            <Button variant="outline" onClick={() => setBaseConfirmModal(prev => ({...prev, open: false}))} disabled={isImportingBase}>
+            <Button
+              variant="outline"
+              onClick={() =>
+                setBaseConfirmModal((prev) => ({ ...prev, open: false }))
+              }
+              disabled={isImportingBase}
+            >
               Cancelar
             </Button>
-            <Allowed permission="base_consultas:crear"><Button className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold" onClick={confirmarImportacionBase} disabled={isImportingBase}>
-              {isImportingBase ? "Guardando en Base de Datos..." : "Confirmar y Procesar Cambios"}
-            </Button></Allowed>
+            <Allowed permission="base_consultas:crear">
+              <Button
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                onClick={confirmarImportacionBase}
+                disabled={isImportingBase}
+              >
+                {isImportingBase
+                  ? "Guardando en Base de Datos..."
+                  : "Confirmar y Procesar Cambios"}
+              </Button>
+            </Allowed>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -2046,6 +2255,7 @@ export default function VentasPage() {
               catalogos={catalogos}
               mostrarPrendas={false}
               isNuevo={!formVenta.id}
+              permitirBilletes={!formVenta.id}
               bloquearEstadoEntrega={!!formVenta.id}
             />
 
@@ -2162,16 +2372,18 @@ export default function VentasPage() {
                       <span className="text-xs font-mono text-gray-900">
                         Contrato: {n.contratoExcel}
                       </span>
-                      <Allowed permission="ventas:crear"><Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-xs border-primary text-primary"
-                        onClick={() =>
-                          handleOpenCreateFromExcel(n.contratoExcel)
-                        }
-                      >
-                        <Plus size={12} className="mr-1" /> Registrar
-                      </Button></Allowed>
+                      <Allowed permission="ventas:crear">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs border-primary text-primary"
+                          onClick={() =>
+                            handleOpenCreateFromExcel(n.contratoExcel)
+                          }
+                        >
+                          <Plus size={12} className="mr-1" /> Registrar
+                        </Button>
+                      </Allowed>
                     </div>
                   ))}
                 </div>
@@ -2191,13 +2403,15 @@ export default function VentasPage() {
             >
               Cancelar
             </Button>
-            <Allowed permission="ventas:validar_masivo"><Button
-              className="bg-emerald-600 text-white font-bold"
-              disabled={saving || masivoModal.encontrados.length === 0}
-              onClick={confirmarValidacionMasiva}
-            >
-              Aplicar Validaciones
-            </Button></Allowed>
+            <Allowed permission="ventas:validar_masivo">
+              <Button
+                className="bg-emerald-600 text-white font-bold"
+                disabled={saving || masivoModal.encontrados.length === 0}
+                onClick={confirmarValidacionMasiva}
+              >
+                Aplicar Validaciones
+              </Button>
+            </Allowed>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -2245,18 +2459,22 @@ export default function VentasPage() {
             </div>
           </div>
           <DialogFooter className="mt-4">
-            <Allowed permission="ventas:validar"><Button
-              variant="outline"
-              onClick={() => setFactModal({ open: false, venta: null })}
-            >
-              Cancelar
-            </Button></Allowed>
-            <Allowed permission="ventas:validar"><Button
-              className="bg-primary text-white font-bold"
-              onClick={handleGuardarFacturacion}
-            >
-              Guardar
-            </Button></Allowed>
+            <Allowed permission="ventas:validar">
+              <Button
+                variant="outline"
+                onClick={() => setFactModal({ open: false, venta: null })}
+              >
+                Cancelar
+              </Button>
+            </Allowed>
+            <Allowed permission="ventas:validar">
+              <Button
+                className="bg-primary text-white font-bold"
+                onClick={handleGuardarFacturacion}
+              >
+                Guardar
+              </Button>
+            </Allowed>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -2293,24 +2511,56 @@ export default function VentasPage() {
             {/* ASIGNAR PERSONAS EXTRA */}
             <div className="space-y-2 relative">
               <Label className="text-[10px] font-bold text-gray-700 uppercase flex items-center gap-1">
-                <User size={12}/> Añadir más personas al ticket (Opcional)
+                <User size={12} /> Añadir más personas al ticket (Opcional)
               </Label>
-              <TicketAssignees usuarios={catalogos?.usuarios || []} value={usuariosSeleccionadosTicket.map(u => u.id)} onChange={ids => setUsuariosSeleccionadosTicket((catalogos?.usuarios || []).filter((u: any) => ids.includes(u.id)))} disabled={saving} />
+              <TicketAssignees
+                usuarios={catalogos?.usuarios || []}
+                value={usuariosSeleccionadosTicket.map((u) => u.id)}
+                onChange={(ids) =>
+                  setUsuariosSeleccionadosTicket(
+                    (catalogos?.usuarios || []).filter((u: any) =>
+                      ids.includes(u.id),
+                    ),
+                  )
+                }
+                disabled={saving}
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label className="text-xs font-bold text-gray-700">Área Responsable *</Label>
-                <select className="w-full h-10 border rounded-md px-2 text-xs bg-white mt-1 outline-none text-blue-700 font-bold"
-                  value={ticketModal.tipo} onChange={(e) => setTicketModal({ ...ticketModal, tipo: e.target.value })}>
+                <Label className="text-xs font-bold text-gray-700">
+                  Área Responsable *
+                </Label>
+                <select
+                  className="w-full h-10 border rounded-md px-2 text-xs bg-white mt-1 outline-none text-blue-700 font-bold"
+                  value={ticketModal.tipo}
+                  onChange={(e) =>
+                    setTicketModal({ ...ticketModal, tipo: e.target.value })
+                  }
+                >
                   <option value="">- Seleccionar -</option>
-                  {departamentos.map((d) => (<option key={d.id} value={d.nombre}>{d.nombre}</option>))}
+                  {departamentos.map((d) => (
+                    <option key={d.id} value={d.nombre}>
+                      {d.nombre}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
-                <Label className="text-xs font-bold text-gray-700">Urgencia</Label>
-                <select className="w-full h-10 border rounded-md px-2 text-xs bg-white mt-1 outline-none font-bold"
-                  value={ticketModal.prioridad} onChange={(e) => setTicketModal({ ...ticketModal, prioridad: e.target.value })}>
+                <Label className="text-xs font-bold text-gray-700">
+                  Urgencia
+                </Label>
+                <select
+                  className="w-full h-10 border rounded-md px-2 text-xs bg-white mt-1 outline-none font-bold"
+                  value={ticketModal.prioridad}
+                  onChange={(e) =>
+                    setTicketModal({
+                      ...ticketModal,
+                      prioridad: e.target.value,
+                    })
+                  }
+                >
                   <option value="Baja">🟢 Baja</option>
                   <option value="Media">🟡 Media</option>
                   <option value="Alta">🟠 Alta</option>
@@ -2321,15 +2571,35 @@ export default function VentasPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <Label className="text-xs font-bold text-gray-700">Asunto del Ticket *</Label>
-                <Input required value={ticketModal.asunto} onChange={(e) => setTicketModal({ ...ticketModal, asunto: e.target.value })} className="mt-1 h-10 font-bold bg-gray-50" />
+                <Label className="text-xs font-bold text-gray-700">
+                  Asunto del Ticket *
+                </Label>
+                <Input
+                  required
+                  value={ticketModal.asunto}
+                  onChange={(e) =>
+                    setTicketModal({ ...ticketModal, asunto: e.target.value })
+                  }
+                  className="mt-1 h-10 font-bold bg-gray-50"
+                />
               </div>
               <div>
                 <Label className="text-[11px] font-bold text-gray-700 uppercase flex items-center gap-1">
                   <Clock size={12} /> Fecha Límite (SLA) *
                 </Label>
-                <Input type="date" required min={new Date().toISOString().split("T")[0]} className="h-10 mt-1 bg-white border-gray-300 text-sm font-bold text-red-600"
-                  value={ticketModal.fechaLimite} onChange={(e) => setTicketModal({ ...ticketModal, fechaLimite: e.target.value })} />
+                <Input
+                  type="date"
+                  required
+                  min={new Date().toISOString().split("T")[0]}
+                  className="h-10 mt-1 bg-white border-gray-300 text-sm font-bold text-red-600"
+                  value={ticketModal.fechaLimite}
+                  onChange={(e) =>
+                    setTicketModal({
+                      ...ticketModal,
+                      fechaLimite: e.target.value,
+                    })
+                  }
+                />
               </div>
             </div>
 
@@ -2338,15 +2608,47 @@ export default function VentasPage() {
               <Label className="text-[11px] font-bold text-gray-700 uppercase">
                 Instrucciones / Novedad y Adjuntos *
               </Label>
-              <textarea className="w-full h-24 rounded border border-gray-300 p-3 text-sm" placeholder="Escribe los detalles o pega una captura (Ctrl+V)..." value={ticketModal.mensajeInicial} onChange={e => setTicketModal({ ...ticketModal, mensajeInicial: e.target.value })} onPaste={e => pegarArchivosTicket(e, archivoTicketVenta, setArchivoTicketVenta)} />
-              <TicketAttachments archivos={archivoTicketVenta} onChange={setArchivoTicketVenta} disabled={saving} />
+              <textarea
+                className="w-full h-24 rounded border border-gray-300 p-3 text-sm"
+                placeholder="Escribe los detalles o pega una captura (Ctrl+V)..."
+                value={ticketModal.mensajeInicial}
+                onChange={(e) =>
+                  setTicketModal({
+                    ...ticketModal,
+                    mensajeInicial: e.target.value,
+                  })
+                }
+                onPaste={(e) =>
+                  pegarArchivosTicket(
+                    e,
+                    archivoTicketVenta,
+                    setArchivoTicketVenta,
+                  )
+                }
+              />
+              <TicketAttachments
+                archivos={archivoTicketVenta}
+                onChange={setArchivoTicketVenta}
+                disabled={saving}
+              />
             </div>
 
             <DialogFooter className="pt-2 flex gap-2 justify-end border-t border-gray-100 mt-4">
-              <Button type="button" variant="outline" onClick={() => { setTicketModal({ ...ticketModal, open: false }); setArchivoTicketVenta([]); }}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setTicketModal({ ...ticketModal, open: false });
+                  setArchivoTicketVenta([]);
+                }}
+              >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={saving} className="bg-amber-500 hover:bg-amber-600 text-white font-bold shadow-md">
+              <Button
+                type="submit"
+                disabled={saving}
+                className="bg-amber-500 hover:bg-amber-600 text-white font-bold shadow-md"
+              >
                 {saving ? "Enviando..." : "Crear y Asignar Ticket"}
               </Button>
             </DialogFooter>

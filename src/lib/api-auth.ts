@@ -22,10 +22,7 @@ export async function getApiSession(): Promise<ApiSession | null> {
     return null;
   }
 
-  if (
-    typeof payload.id !== "string" ||
-    typeof payload.sessionId !== "string"
-  ) {
+  if (typeof payload.id !== "string" || typeof payload.sessionId !== "string") {
     return null;
   }
 
@@ -53,7 +50,9 @@ export async function getApiSession(): Promise<ApiSession | null> {
     !Array.isArray(parsedPermissions) ||
     !parsedPermissions.every((permission) => typeof permission === "string")
   ) {
-    throw new Error(`Invalid permissions configured for role ${user.rol.nombre}.`);
+    throw new Error(
+      `Invalid permissions configured for role ${user.rol.nombre}.`,
+    );
   }
 
   return {

@@ -6,7 +6,6 @@ import * as argon2 from "argon2";
 import { jwtVerify } from "jose";
 import { cookies } from "next/headers";
 
-
 export async function POST(request: Request) {
   try {
     const cookieStore = await cookies();
@@ -22,8 +21,18 @@ export async function POST(request: Request) {
       );
     }
     const { action, usuarioId } = await request.json();
-    const target = await prisma.usuario.findUnique({ where: { id: usuarioId }, select: { rol: { select: { nombre: true } } } });
-    if (target?.rol.nombre === "super_admin" && session.rol !== "super_admin") return NextResponse.json({ error: "Solo un superadministrador puede modificar la seguridad de otro superadministrador" }, { status: 403 });
+    const target = await prisma.usuario.findUnique({
+      where: { id: usuarioId },
+      select: { rol: { select: { nombre: true } } },
+    });
+    if (target?.rol.nombre === "super_admin" && session.rol !== "super_admin")
+      return NextResponse.json(
+        {
+          error:
+            "Solo un superadministrador puede modificar la seguridad de otro superadministrador",
+        },
+        { status: 403 },
+      );
     if (action === "reset_password") {
       const tempPassword = "Sistemas2026*";
       const hash = await argon2.hash(tempPassword);

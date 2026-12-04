@@ -11,8 +11,19 @@ export async function GET() {
   try {
     const session = await getApiSession();
     if (!session) return unauthorizedResponse();
-    if (!["roles:ver", "usuarios:ver", "usuarios:crear", "usuarios:editar", "usuarios:gestionar"].some(p => hasPermission(session, p))) {
-      return NextResponse.json({ error: "No tienes permisos" }, { status: 403 });
+    if (
+      ![
+        "roles:ver",
+        "usuarios:ver",
+        "usuarios:crear",
+        "usuarios:editar",
+        "usuarios:gestionar",
+      ].some((p) => hasPermission(session, p))
+    ) {
+      return NextResponse.json(
+        { error: "No tienes permisos" },
+        { status: 403 },
+      );
     }
 
     const roles = await prisma.rol.findMany({
@@ -49,7 +60,15 @@ export async function POST(request: Request) {
         { status: 403 },
       );
     const { nombre, descripcion, permisos } = await request.json();
-    if (String(nombre).toLowerCase().replace(/\s+/g, "_") === "super_admin" || !Array.isArray(permisos) || permisos.some(p => typeof p !== "string" || !PERMISSION_IDS.has(p))) return NextResponse.json({ error: "Rol o permisos inválidos" }, { status: 400 });
+    if (
+      String(nombre).toLowerCase().replace(/\s+/g, "_") === "super_admin" ||
+      !Array.isArray(permisos) ||
+      permisos.some((p) => typeof p !== "string" || !PERMISSION_IDS.has(p))
+    )
+      return NextResponse.json(
+        { error: "Rol o permisos inválidos" },
+        { status: 400 },
+      );
     const nuevoRol = await prisma.rol.create({
       data: {
         nombre: String(nombre).toLowerCase().replace(/\s+/g, "_"),
@@ -73,7 +92,21 @@ export async function PUT(request: Request) {
       );
     const { id, descripcion, permisos } = await request.json();
     const actual = await prisma.rol.findUnique({ where: { id: Number(id) } });
-    if (!actual || actual.nombre === "super_admin" || !Array.isArray(permisos) || permisos.some(p => typeof p !== "string" || (!PERMISSION_IDS.has(p) && !JSON.parse(actual.permisos || "[]").includes(p)))) return NextResponse.json({ error: "Rol protegido o permisos inválidos" }, { status: 400 });
+    if (
+      !actual ||
+      actual.nombre === "super_admin" ||
+      !Array.isArray(permisos) ||
+      permisos.some(
+        (p) =>
+          typeof p !== "string" ||
+          (!PERMISSION_IDS.has(p) &&
+            !JSON.parse(actual.permisos || "[]").includes(p)),
+      )
+    )
+      return NextResponse.json(
+        { error: "Rol protegido o permisos inválidos" },
+        { status: 400 },
+      );
     const rolActualizado = await prisma.rol.update({
       where: { id: parseInt(id) },
       data: {

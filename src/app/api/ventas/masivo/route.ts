@@ -1,7 +1,18 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { activarBilletesDeVenta } from "@/lib/billetes/facturacion";
+import {
+  getApiSession,
+  hasPermission,
+  unauthorizedResponse,
+  forbiddenResponse,
+} from "@/lib/api-auth";
 
 export async function POST(request: Request) {
+  const session = await getApiSession();
+  if (!session) return unauthorizedResponse();
+  if (!hasPermission(session, "ventas:validar_masivo"))
+    return forbiddenResponse();
   try {
     const { validaciones } = await request.json();
     if (!validaciones || validaciones.length === 0) {
@@ -10,17 +21,19 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    const transacciones = validaciones.map((v: any) =>
-      prisma.venta.update({
-        where: { id: v.id },
-        data: {
-          verificacionFact: v.verificacion,
-          observacionesFact: v.observaciones,
-          estadoTicket: v.estadoTicket,
-        },
-      }),
-    );
-    await prisma.$transaction(transacciones);
+    await prisma.$transaction(async (tx) => {
+      for (const v of validaciones) {
+        await tx.venta.update({
+          where: { id: v.id },
+          data: {
+            verificacionFact: v.verificacion,
+            observacionesFact: v.observaciones,
+            estadoTicket: v.estadoTicket,
+          },
+        });
+        await activarBilletesDeVenta(tx, v.id, session.id);
+      }
+    });
     return NextResponse.json({
       success: true,
       actualizados: validaciones.length,

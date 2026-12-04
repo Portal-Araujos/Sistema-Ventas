@@ -20,7 +20,7 @@ export async function GET() {
         if (payload.id) {
           const currentUser = await prisma.usuario.findUnique({
             where: { id: payload.id as string },
-            select: { nombre: true }
+            select: { nombre: true },
           });
           if (currentUser) {
             userNombre = currentUser.nombre;

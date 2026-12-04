@@ -1,6 +1,9 @@
 "use client";
 
-import { Allowed, usePermissions } from "@/components/shared/PermissionsProvider";
+import {
+  Allowed,
+  usePermissions,
+} from "@/components/shared/PermissionsProvider";
 
 import React, { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
@@ -179,20 +182,24 @@ export default function IndicadoresPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Allowed permission="indicadores:exportar"><Button
-            variant="outline"
-            onClick={exportarExcel}
-            className="text-blue-700 border-blue-200 hover:bg-blue-50"
-          >
-            <Download size={16} className="mr-2" /> Descargar Excel
-          </Button></Allowed>
-          {can("indicadores:editar_metas") && (
-            <Allowed permission="indicadores:editar_metas"><Button
-              onClick={handleOpenModalMetas}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex gap-2"
+          <Allowed permission="indicadores:exportar">
+            <Button
+              variant="outline"
+              onClick={exportarExcel}
+              className="text-blue-700 border-blue-200 hover:bg-blue-50"
             >
-              <Target size={18} /> Definir Metas
-            </Button></Allowed>
+              <Download size={16} className="mr-2" /> Descargar Excel
+            </Button>
+          </Allowed>
+          {can("indicadores:editar_metas") && (
+            <Allowed permission="indicadores:editar_metas">
+              <Button
+                onClick={handleOpenModalMetas}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex gap-2"
+              >
+                <Target size={18} /> Definir Metas
+              </Button>
+            </Allowed>
           )}
         </div>
       </div>

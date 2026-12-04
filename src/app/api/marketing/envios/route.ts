@@ -26,7 +26,8 @@ import {
 export async function GET(request: Request) {
   const session = await getApiSession();
   if (!session) return unauthorizedResponse();
-  if (!hasPermission(session, "marketing:administrar")) return forbiddenResponse();
+  if (!hasPermission(session, "marketing:administrar"))
+    return forbiddenResponse();
 
   try {
     const cargaId = new URL(request.url).searchParams.get("cargaId") || "";
@@ -66,12 +67,16 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const session = await getApiSession();
   if (!session) return unauthorizedResponse();
-  if (!hasPermission(session, "marketing:administrar")) return forbiddenResponse();
+  if (!hasPermission(session, "marketing:administrar"))
+    return forbiddenResponse();
 
   try {
     const cuerpo: unknown = await request.json();
     if (!cuerpo || typeof cuerpo !== "object" || Array.isArray(cuerpo)) {
-      return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Solicitud inválida" },
+        { status: 400 },
+      );
     }
     const datos = cuerpo as Record<string, unknown>;
     const cargaId = typeof datos.cargaId === "string" ? datos.cargaId : "";
@@ -111,7 +116,9 @@ export async function POST(request: Request) {
       carga.clientes.map(aClienteCartera),
       envios.estados,
     );
-    const porClave = new Map(candidatos.map((cliente) => [cliente.clave, cliente]));
+    const porClave = new Map(
+      candidatos.map((cliente) => [cliente.clave, cliente]),
+    );
     const seleccionados: (typeof candidatos)[number][] = [];
     const vistas = new Set<string>();
 
@@ -152,69 +159,89 @@ export async function POST(request: Request) {
       motivo: etiquetaMotivos(cliente.motivos),
     }));
 
-    let resultado: { ticket: { id: number; codigo: string }; avisoId: number | null } | null = null;
+    let resultado: {
+      ticket: { id: number; codigo: string };
+      avisoId: number | null;
+    } | null = null;
     for (let intento = 0; intento < 10 && !resultado; intento++) {
       try {
-        resultado = await prisma.$transaction(async (tx) => {
-      const codigo = await generarSiguienteCodigoTicket(tx);
-      const ticket = await tx.ticketGestion.create({
-        data: {
-          codigo,
-          tipo: "Marketing",
-          asunto: `Clientes Marketing — ${semana} — ${vendedor.nombre}`,
-          estado: "Abierto",
-          prioridad: "Media",
-          creadorId: session.id,
-          asignados: { connect: { id: vendedor.id } },
-        },
-      });
-      await tx.mensajeTicket.create({
-        data: {
-          ticketId: ticket.id,
-          remitenteId: session.id,
-          contenido,
-          esSistema: true,
-        },
-      });
-      await registrarAuditoriaMarketing({
-        accion: "ENVIO_TICKET",
-        cargaId: carga.id,
-        nombreArchivo: carga.nombreArchivo,
-        detalles: {
-          ticketId: ticket.id,
-          ticketCodigo: ticket.codigo,
-          vendedorId: vendedor.id,
-          vendedorNombre: vendedor.nombre,
-          clientes: detalleClientes,
-        },
-        usuarioId: session.id,
-        cliente: tx,
-      });
-      const aviso = vendedor.id !== session.id
-        ? await tx.notificacion.create({
-            data: {
-              titulo: "Ticket asignado",
-              mensaje: `${ticket.codigo}: ${ticket.asunto}`,
-              tipoModulo: "TICKETS",
-              usuarioDestinoId: vendedor.id,
-              urlDestino: `/tickets?ticketId=${ticket.id}`,
-            },
-            select: { id: true },
-          })
-        : null;
-      return { ticket, avisoId: aviso?.id ?? null };
-    }, { isolationLevel: "Serializable" });
+        resultado = await prisma.$transaction(
+          async (tx) => {
+            const codigo = await generarSiguienteCodigoTicket(tx);
+            const ticket = await tx.ticketGestion.create({
+              data: {
+                codigo,
+                tipo: "Marketing",
+                asunto: `Clientes Marketing — ${semana} — ${vendedor.nombre}`,
+                estado: "Abierto",
+                prioridad: "Media",
+                creadorId: session.id,
+                asignados: { connect: { id: vendedor.id } },
+              },
+            });
+            await tx.mensajeTicket.create({
+              data: {
+                ticketId: ticket.id,
+                remitenteId: session.id,
+                contenido,
+                esSistema: true,
+              },
+            });
+            await registrarAuditoriaMarketing({
+              accion: "ENVIO_TICKET",
+              cargaId: carga.id,
+              nombreArchivo: carga.nombreArchivo,
+              detalles: {
+                ticketId: ticket.id,
+                ticketCodigo: ticket.codigo,
+                vendedorId: vendedor.id,
+                vendedorNombre: vendedor.nombre,
+                clientes: detalleClientes,
+              },
+              usuarioId: session.id,
+              cliente: tx,
+            });
+            const aviso =
+              vendedor.id !== session.id
+                ? await tx.notificacion.create({
+                    data: {
+                      titulo: "Ticket asignado",
+                      mensaje: `${ticket.codigo}: ${ticket.asunto}`,
+                      tipoModulo: "TICKETS",
+                      usuarioDestinoId: vendedor.id,
+                      urlDestino: `/tickets?ticketId=${ticket.id}`,
+                    },
+                    select: { id: true },
+                  })
+                : null;
+            return { ticket, avisoId: aviso?.id ?? null };
+          },
+          { isolationLevel: "Serializable" },
+        );
       } catch (error) {
-        const code = typeof error === "object" && error && "code" in error ? error.code : null;
-        const target = typeof error === "object" && error && "meta" in error
-          ? String((error.meta as { target?: unknown } | undefined)?.target ?? "")
-          : "";
-        if ((code === "P2034" || (code === "P2002" && target.includes("codigo"))) && intento < 9) continue;
+        const code =
+          typeof error === "object" && error && "code" in error
+            ? error.code
+            : null;
+        const target =
+          typeof error === "object" && error && "meta" in error
+            ? String(
+                (error.meta as { target?: unknown } | undefined)?.target ?? "",
+              )
+            : "";
+        if (
+          (code === "P2034" ||
+            (code === "P2002" && target.includes("codigo"))) &&
+          intento < 9
+        )
+          continue;
         throw error;
       }
     }
-    if (!resultado) throw new Error("No se pudo generar un código de ticket disponible");
-    if (resultado.avisoId !== null) await enviarPushNotificaciones([resultado.avisoId]);
+    if (!resultado)
+      throw new Error("No se pudo generar un código de ticket disponible");
+    if (resultado.avisoId !== null)
+      await enviarPushNotificaciones([resultado.avisoId]);
 
     return NextResponse.json({
       success: true,

@@ -4,9 +4,12 @@ import prisma from "@/lib/prisma";
 import { enviarPushNotificaciones } from "@/lib/push";
 import { jwtVerify } from "jose";
 import { cookies } from "next/headers";
-import { getApiSession, hasPermission, unauthorizedResponse, forbiddenResponse } from "@/lib/api-auth";
-
-
+import {
+  getApiSession,
+  hasPermission,
+  unauthorizedResponse,
+  forbiddenResponse,
+} from "@/lib/api-auth";
 
 export async function GET(request: Request) {
   try {
@@ -37,8 +40,12 @@ export async function GET(request: Request) {
     };
 
     if (fechaInicio || fechaFin) {
-      const startStr = fechaInicio ? `${fechaInicio}T00:00:00-05:00` : "1970-01-01T00:00:00-05:00";
-      const endStr = fechaFin ? `${fechaFin}T23:59:59.999-05:00` : "2099-12-31T23:59:59.999-05:00";
+      const startStr = fechaInicio
+        ? `${fechaInicio}T00:00:00-05:00`
+        : "1970-01-01T00:00:00-05:00";
+      const endStr = fechaFin
+        ? `${fechaFin}T23:59:59.999-05:00`
+        : "2099-12-31T23:59:59.999-05:00";
       whereBase.createdAt = { gte: new Date(startStr), lte: new Date(endStr) };
     }
     if (userIdLogueado === encargadoElectro) {
@@ -47,7 +54,7 @@ export async function GET(request: Request) {
       whereBase.OR = [
         { bordado: { not: "ELECTRO" } },
         { bordado: null },
-        { bordado: "" }
+        { bordado: "" },
       ];
     }
 
@@ -309,9 +316,19 @@ export async function PUT(request: Request) {
       });
       const personalizadas: any[] = [];
       const genericasPorContrato = new Map();
-      const distribucion = new Map<string, { produccion: number; despacho: number }>();
-      const registrarDistribucion = (pedidoId: string, produccion: number, despacho: number) => {
-        const resumen = distribucion.get(pedidoId) || { produccion: 0, despacho: 0 };
+      const distribucion = new Map<
+        string,
+        { produccion: number; despacho: number }
+      >();
+      const registrarDistribucion = (
+        pedidoId: string,
+        produccion: number,
+        despacho: number,
+      ) => {
+        const resumen = distribucion.get(pedidoId) || {
+          produccion: 0,
+          despacho: 0,
+        };
         resumen.produccion += produccion;
         resumen.despacho += despacho;
         distribucion.set(pedidoId, resumen);
@@ -424,21 +441,40 @@ export async function PUT(request: Request) {
         if (pedidoBase) {
           const codigoOP = `PED-${idPedidoReal.slice(0, 6).toUpperCase()}`;
           // 1. Avisar a Producción (Taller)
-          const avisoProduccion = [...distribucion.values()].some(d => d.produccion > 0) ? await prisma.notificacion.create({
-            data: {
-              titulo: "✂️ Nuevos Cortes Asignados",
-              mensaje: `Operaciones ha enviado prendas a confección para el pedido ${codigoOP}.`,
-              tipoModulo: "PRODUCCION",
-              urlDestino: `/produccion?pedidoId=${codigoOP}`,
-              rolDestino: "produccion", // Asegúrate de que este sea el nombre del rol o permiso de tu taller
-            },
-          }) : null;
-          const pedidos = await prisma.pedido.findMany({ where: { id: { in: [...distribucion.keys()] } }, select: { id: true, usuarioId: true, numContrato: true } });
-          const avisos = await prisma.notificacion.createManyAndReturn({ data: pedidos.map(pedido => {
-            const resumen = distribucion.get(pedido.id)!;
-            return { titulo: "Stock distribuido", mensaje: `Contrato ${pedido.numContrato || "sin número"}: ${resumen.produccion} prenda(s) a producción y ${resumen.despacho} disponible(s) para despacho.`, tipoModulo: "PEDIDOS", urlDestino: "/pedidos", usuarioDestinoId: pedido.usuarioId };
-          }), select: { id: true } });
-          await enviarPushNotificaciones([...(avisoProduccion ? [avisoProduccion.id] : []), ...avisos.map(aviso => aviso.id)]);
+          const avisoProduccion = [...distribucion.values()].some(
+            (d) => d.produccion > 0,
+          )
+            ? await prisma.notificacion.create({
+                data: {
+                  titulo: "✂️ Nuevos Cortes Asignados",
+                  mensaje: `Operaciones ha enviado prendas a confección para el pedido ${codigoOP}.`,
+                  tipoModulo: "PRODUCCION",
+                  urlDestino: `/produccion?pedidoId=${codigoOP}`,
+                  rolDestino: "produccion", // Asegúrate de que este sea el nombre del rol o permiso de tu taller
+                },
+              })
+            : null;
+          const pedidos = await prisma.pedido.findMany({
+            where: { id: { in: [...distribucion.keys()] } },
+            select: { id: true, usuarioId: true, numContrato: true },
+          });
+          const avisos = await prisma.notificacion.createManyAndReturn({
+            data: pedidos.map((pedido) => {
+              const resumen = distribucion.get(pedido.id)!;
+              return {
+                titulo: "Stock distribuido",
+                mensaje: `Contrato ${pedido.numContrato || "sin número"}: ${resumen.produccion} prenda(s) a producción y ${resumen.despacho} disponible(s) para despacho.`,
+                tipoModulo: "PEDIDOS",
+                urlDestino: "/pedidos",
+                usuarioDestinoId: pedido.usuarioId,
+              };
+            }),
+            select: { id: true },
+          });
+          await enviarPushNotificaciones([
+            ...(avisoProduccion ? [avisoProduccion.id] : []),
+            ...avisos.map((aviso) => aviso.id),
+          ]);
         }
       }
 
@@ -470,15 +506,30 @@ export async function PUT(request: Request) {
     if (observacionOperaciones !== undefined)
       updateData.observacionOperaciones = observacionOperaciones;
 
-    const actualizado = await prisma.$transaction(async tx => {
-      if (nuevoEstado && !["Despacho", "Entregado"].includes(nuevoEstado)) {
-        const conGuia = await tx.detallePedido.count({ where: { id: { in: prendaIds }, guiaDespachoId: { not: null } } });
-        if (conGuia) return false;
-      }
-      await tx.detallePedido.updateMany({ where: { id: { in: prendaIds } }, data: updateData });
-      return true;
-    }, { isolationLevel: "Serializable" });
-    if (!actualizado) return NextResponse.json({ error: "Hay prendas con guía de despacho activa. Anula primero el despacho desde Historial de Despachos." }, { status: 409 });
+    const actualizado = await prisma.$transaction(
+      async (tx) => {
+        if (nuevoEstado && !["Despacho", "Entregado"].includes(nuevoEstado)) {
+          const conGuia = await tx.detallePedido.count({
+            where: { id: { in: prendaIds }, guiaDespachoId: { not: null } },
+          });
+          if (conGuia) return false;
+        }
+        await tx.detallePedido.updateMany({
+          where: { id: { in: prendaIds } },
+          data: updateData,
+        });
+        return true;
+      },
+      { isolationLevel: "Serializable" },
+    );
+    if (!actualizado)
+      return NextResponse.json(
+        {
+          error:
+            "Hay prendas con guía de despacho activa. Anula primero el despacho desde Historial de Despachos.",
+        },
+        { status: 409 },
+      );
 
     return NextResponse.json({
       success: true,

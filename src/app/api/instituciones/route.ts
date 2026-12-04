@@ -22,16 +22,32 @@ export async function GET(request: Request) {
     const contexto = searchParams.get("selector");
     const permisosSelector: Record<string, string[]> = {
       tickets: ["tickets:ver", "tickets:crear"],
-      ventas: ["ventas:ver", "ventas:crear", "ventas:editar", "base_consultas:crear", "base_consultas:editar"],
-      agenda: ["agenda:ver", "agenda:crear", "agenda:registrar_visita", "agenda:asignar"],
+      ventas: [
+        "ventas:ver",
+        "ventas:crear",
+        "ventas:editar",
+        "base_consultas:crear",
+        "base_consultas:editar",
+      ],
+      agenda: [
+        "agenda:ver",
+        "agenda:crear",
+        "agenda:registrar_visita",
+        "agenda:asignar",
+      ],
       visitas: ["visitas:ver"],
       pedidos: ["pedidos:ver", "pedidos:crear", "pedidos:editar"],
       operaciones: ["operaciones:ver"],
       produccion: ["produccion:ver"],
       empaque: ["empaque:ver"],
     };
-    const selectorPermitido = !!contexto && (permisosSelector[contexto] || []).some(permiso => hasPermission(session, permiso));
-    const tienePermisoGlobal = hasPermission(session, "instituciones:ver") || isAdministrator(session);
+    const selectorPermitido =
+      !!contexto &&
+      (permisosSelector[contexto] || []).some((permiso) =>
+        hasPermission(session, permiso),
+      );
+    const tienePermisoGlobal =
+      hasPermission(session, "instituciones:ver") || isAdministrator(session);
     const esVendedor = session.rol === "vendedor";
 
     if (!tienePermisoGlobal && !esVendedor && !selectorPermitido) {
@@ -40,8 +56,14 @@ export async function GET(request: Request) {
 
     const requestedPage = Number(searchParams.get("page") || "1");
     const requestedLimit = Number(searchParams.get("limit") || "15");
-    const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
-    const limit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 100) : 15;
+    const page =
+      Number.isSafeInteger(requestedPage) && requestedPage > 0
+        ? requestedPage
+        : 1;
+    const limit =
+      Number.isSafeInteger(requestedLimit) && requestedLimit > 0
+        ? Math.min(requestedLimit, 100)
+        : 15;
     const skip = (page - 1) * limit;
     const provinciaId = searchParams.get("provinciaId");
     const cantonId = searchParams.get("cantonId");
@@ -68,7 +90,7 @@ export async function GET(request: Request) {
     if (tamano) where.tamano = tamano;
     if (estado) where.estadoComercial = estado;
     if (sostenimientoId) where.sostenimientoId = parseInt(sostenimientoId);
-    
+
     if (filtroVendedor === "sin_asignar") {
       where.vendedorId = null;
     } else if (filtroVendedor) {
@@ -77,10 +99,10 @@ export async function GET(request: Request) {
     if (esVendedor) {
       if (search.length >= 2) {
       } else {
-         where.OR = [
-           { vendedorId: session.id },
-           { visitas: { some: { usuarioId: session.id } } },
-         ];
+        where.OR = [
+          { vendedorId: session.id },
+          { visitas: { some: { usuarioId: session.id } } },
+        ];
       }
     }
 
@@ -135,7 +157,29 @@ export async function GET(request: Request) {
     }));
 
     return NextResponse.json({
-      data: selectorPermitido ? dataFormateada.map(({ id, nombre, provinciaId, provincia, cantonId, canton, parroquiaId, parroquia }) => ({ id, nombre, provinciaId, provincia, cantonId, canton, parroquiaId, parroquia })) : dataFormateada,
+      data: selectorPermitido
+        ? dataFormateada.map(
+            ({
+              id,
+              nombre,
+              provinciaId,
+              provincia,
+              cantonId,
+              canton,
+              parroquiaId,
+              parroquia,
+            }) => ({
+              id,
+              nombre,
+              provinciaId,
+              provincia,
+              cantonId,
+              canton,
+              parroquiaId,
+              parroquia,
+            }),
+          )
+        : dataFormateada,
       meta: {
         total,
         page,
