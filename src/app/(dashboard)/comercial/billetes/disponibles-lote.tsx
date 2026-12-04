@@ -57,8 +57,8 @@ export default function DisponiblesLote({ loteId }: { loteId: string }) {
               </Button>
             </div>
             <div className="mt-3 max-h-[60vh] overflow-auto">
-              <Table className="w-full text-sm">
-                <TableHeader className="bg-gray-50/80">
+              <Table containerClassName="max-h-[min(60vh,32rem)] overflow-auto" className="w-full text-sm">
+                <TableHeader className="sticky top-0 z-10 bg-gray-50">
                   <TableRow className="border-b">
                     <TableHead className="p-2 text-left">Codigo</TableHead>
                   </TableRow>

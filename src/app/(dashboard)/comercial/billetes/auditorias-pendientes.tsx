@@ -51,8 +51,8 @@ export default function AuditoriasPendientes() {
         </p>
       )}
       <div className="overflow-x-auto">
-        <Table className="mt-3 w-full min-w-[680px] text-left text-sm">
-          <TableHeader className="bg-gray-50/80">
+        <Table containerClassName="max-h-[min(60vh,32rem)] overflow-auto" className="mt-3 w-full min-w-[680px] text-left text-sm">
+          <TableHeader className="sticky top-0 z-10 bg-gray-50">
             <TableRow>
               <TableHead className="font-semibold text-gray-700">
                 Contrato

@@ -263,8 +263,8 @@ export default function ArqueoAsignacion() {
         />
       </label>
       <div className="max-h-80 shadow-sm border border-gray-200 overflow-auto">
-        <Table className="w-full min-w-96 text-left text-sm">
-          <TableHeader className="bg-gray-50/80">
+        <Table containerClassName="max-h-[min(60vh,32rem)] overflow-auto" className="w-full min-w-96 text-left text-sm">
+          <TableHeader className="sticky top-0 z-10 bg-gray-50">
             <TableRow>
               <TableHead className="font-semibold text-gray-700">
                 Selección
@@ -350,8 +350,8 @@ export default function ArqueoAsignacion() {
             </p>
           )}
           <div className="overflow-x-auto">
-            <Table className="mt-2 w-full min-w-[650px] text-left text-sm">
-              <TableHeader className="bg-gray-50/80">
+            <Table containerClassName="max-h-[min(60vh,32rem)] overflow-auto" className="mt-2 w-full min-w-[650px] text-left text-sm">
+              <TableHeader className="sticky top-0 z-10 bg-gray-50">
                 <TableRow>
                   <TableHead className="font-semibold text-gray-700">
                     Fecha

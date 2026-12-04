@@ -448,7 +448,7 @@ export default function BilletesPage() {
           {can("billetes:campanas") && (
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto flex flex-col p-4">
               <h2 className="font-semibold">Campañas registradas</h2>
-              <div className="mt-2 space-y-2">
+              <div className="mt-2 max-h-[min(60vh,32rem)] space-y-2 overflow-y-auto">
                 {campanas.map((c) => (
                   <div
                     key={c.id}
@@ -482,8 +482,8 @@ export default function BilletesPage() {
           )}
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto flex flex-col p-4">
             <h2 className="font-semibold">Lotes registrados</h2>
-            <Table className="mt-3 w-full min-w-96 text-left text-sm">
-              <TableHeader className="bg-gray-50/80">
+            <Table containerClassName="max-h-[min(60vh,32rem)] overflow-auto" className="mt-3 w-full min-w-96 text-left text-sm">
+              <TableHeader className="sticky top-0 z-10 bg-gray-50">
                 <TableRow>
                   <TableHead className="font-semibold text-gray-700">
                     Campaña
@@ -573,8 +573,8 @@ export default function BilletesPage() {
                   </Button>
                 </div>
                 <div className="overflow-x-auto">
-                  <Table className="w-full shadow-sm border border-gray-200 text-left text-sm">
-                    <TableHeader className="bg-gray-50/80">
+                  <Table containerClassName="max-h-[min(60vh,32rem)] overflow-auto" className="w-full shadow-sm border border-gray-200 text-left text-sm">
+                    <TableHeader className="sticky top-0 z-10 bg-gray-50">
                       <TableRow>
                         <TableHead className="font-semibold text-gray-700">
                           Código

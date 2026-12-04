@@ -221,8 +221,8 @@ export default function ReporteCanjes({
         </p>
       )}
       <div className="flex flex-col overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
-        <Table className="w-full min-w-[700px] table-fixed">
-          <TableHeader className="bg-gray-50/80">
+        <Table containerClassName="max-h-[min(60vh,32rem)] overflow-auto" className="w-full min-w-[700px] table-fixed">
+          <TableHeader className="sticky top-0 z-10 bg-gray-50">
             <TableRow>
               {[
                 "Fecha",

@@ -114,8 +114,8 @@ export default function MisBilletes() {
         />
       </label>
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto flex flex-col">
-        <Table className="w-full min-w-[650px] text-left text-sm">
-          <TableHeader className="bg-gray-50/80">
+        <Table containerClassName="max-h-[min(60vh,32rem)] overflow-auto" className="w-full min-w-[650px] text-left text-sm">
+          <TableHeader className="sticky top-0 z-10 bg-gray-50">
             <TableRow>
               <TableHead className="p-2">Código</TableHead>
               {todos && <TableHead className="font-semibold text-gray-700">Vendedor</TableHead>}
