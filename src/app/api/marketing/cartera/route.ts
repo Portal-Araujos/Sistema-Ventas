@@ -25,7 +25,38 @@ import {
   tabValida,
 } from "@/lib/marketing/consulta";
 
-const POR_PAGINA = 15;
+// The imported rows and their analysis are immutable. The fresh load list
+// controls existence and active status; keep only the two most recent analyses.
+const analisisRecientes = new Map<string, Promise<ReturnType<typeof analizarCarga> | null>>();
+
+const fechaLocal = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Guayaquil",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+function analizarUnaVez(id: string, activo: boolean) {
+  const ahora = new Date();
+  const clave = `${id}:${activo}:${fechaLocal.format(ahora)}`;
+  const anterior = analisisRecientes.get(clave);
+  if (anterior) {
+    analisisRecientes.delete(clave);
+    analisisRecientes.set(clave, anterior);
+    return anterior;
+  }
+  const analisis = obtenerCarga(id).then((carga) =>
+    carga?.activo === activo ? analizarCarga(carga, ahora) : null,
+  );
+  analisisRecientes.set(clave, analisis);
+  const masAntiguo = analisisRecientes.keys().next().value;
+  if (analisisRecientes.size > 2 && masAntiguo) analisisRecientes.delete(masAntiguo);
+  const quitar = () => {
+    if (analisisRecientes.get(clave) === analisis) analisisRecientes.delete(clave);
+  };
+  void analisis.then((resultado) => { if (!resultado) quitar(); }, quitar);
+  return analisis;
+}
 
 function categoriasPorGrupoVacio(): Record<GrupoSemaforoId, string[]> {
   const vacio = {} as Record<GrupoSemaforoId, string[]>;
@@ -48,6 +79,9 @@ export async function GET(request: Request) {
       Number.isInteger(paginaSolicitada) && paginaSolicitada > 0
         ? paginaSolicitada
         : 1;
+    const tamano = params.get("porPagina");
+    const cantidad = Number(tamano);
+    const porPagina = [25, 50, 100].includes(cantidad) ? cantidad : 15;
     const filtros = filtrosDeParams(params);
     const orden = ordenDeParams(params);
 
@@ -72,9 +106,14 @@ export async function GET(request: Request) {
       activo: carga.activo,
     }));
 
-    const carga = await obtenerCarga(params.get("cargaId") || "", empresaId);
-
-    if (!carga || carga.empresaId !== empresaId) {
+    const cargaId = params.get("cargaId");
+    const seleccionada = cargasDisponibles.find((carga) =>
+      cargaId ? carga.id === cargaId : carga.activo,
+    );
+    const analisis = seleccionada
+      ? await analizarUnaVez(seleccionada.id, seleccionada.activo)
+      : null;
+    if (!analisis) {
       return NextResponse.json({
         carga: null,
         cargasDisponibles: listaCargas,
@@ -83,7 +122,7 @@ export async function GET(request: Request) {
         documentos: [],
         totalDocumentos: 0,
         pagina: 1,
-        porPagina: POR_PAGINA,
+        porPagina,
         categorias: [],
         categoriasPorGrupo: categoriasPorGrupoVacio(),
         provincias: [],
@@ -91,8 +130,8 @@ export async function GET(request: Request) {
       });
     }
 
-    const analisis = analizarCarga(carga);
-    const baseDocumentos = baseDocumentosDe(analisis, tab);
+    const esVistaDocumentos = tab !== "resumen" && tab !== "envios" && tab !== "clasificacion";
+    const baseDocumentos = esVistaDocumentos ? baseDocumentosDe(analisis, tab) : [];
     const provincias = provinciasDe(baseDocumentos);
     const cuotas = cuotasDe(baseDocumentos);
     const filtradas = ordenarDocumentos(
@@ -100,18 +139,20 @@ export async function GET(request: Request) {
       orden,
     );
 
+    const limite = tamano === "todos" ? Math.max(1, filtradas.length) : porPagina;
+    const paginaActual = Math.min(pagina, Math.max(1, Math.ceil(filtradas.length / limite)));
     return NextResponse.json({
       carga: analisis.carga,
       cargasDisponibles: listaCargas,
       resumen: analisis.resumen,
       indicadores: analisis.indicadores,
       documentos: filtradas.slice(
-        (pagina - 1) * POR_PAGINA,
-        pagina * POR_PAGINA,
+        (paginaActual - 1) * limite,
+        paginaActual * limite,
       ),
       totalDocumentos: filtradas.length,
-      pagina,
-      porPagina: POR_PAGINA,
+      pagina: paginaActual,
+      porPagina: limite,
       categorias: analisis.categorias,
       categoriasPorGrupo: analisis.categoriasPorGrupo,
       provincias,

@@ -1,10 +1,11 @@
 import ExcelJS from "exceljs";
+import { NOMBRES_CLASIFICACION, MOTIVOS_CLASIFICACION, type ClienteClasificado } from "./clasificacion";
+
+export { filtrarCandidatos } from "./envios";
 import {
   etiquetaMotivos,
-  ubicacionDe,
   type CandidatoEnvio,
   type ConteoVendedor,
-  type EstadoFiltroEnvio,
   type RegistroEnvio,
 } from "./envios";
 import {
@@ -112,15 +113,13 @@ export function libroDocumentos({
   documentos,
   columnas,
   nombreHoja,
+  libro = crearLibro(),
 }: {
   documentos: DocumentoAnalisis[];
   columnas: ColumnaSemaforo[];
   nombreHoja: string;
+  libro?: ExcelJS.Workbook;
 }): ExcelJS.Workbook {
-  const libro = new ExcelJS.Workbook();
-  libro.creator = "Sistema de Ventas";
-  libro.created = new Date();
-
   const hoja = libro.addWorksheet(nombreHojaSeguro(nombreHoja), {
     views: [{ state: "frozen", ySplit: 1 }],
   });
@@ -143,19 +142,15 @@ export function libroDocumentos({
 
 export function libroResumen({
   analisis,
+  libro = crearLibro(),
+  unaHoja = false,
 }: {
   analisis: AnalisisCartera;
+  unaHoja?: boolean;
+  libro?: ExcelJS.Workbook;
 }): ExcelJS.Workbook {
-  const libro = new ExcelJS.Workbook();
-  libro.creator = "Sistema de Ventas";
-  libro.created = new Date();
-
   const { carga, resumen, indicadores } = analisis;
-  const hojaResumen = libro.addWorksheet("Resumen");
-  escribirTabla({
-    hoja: hojaResumen,
-    columnas: ["Dato", "Valor"],
-    filas: [
+  const datosResumen = [
       ["Semana", carga.semana],
       ["Fecha y hora de carga", carga.createdAt],
       ["Fecha de evaluación", carga.fechaCorteISO],
@@ -175,7 +170,28 @@ export function libroResumen({
         "Oportunidades de reventa",
         indicadores.oportunidadesReventa.toLocaleString("es-EC"),
       ],
-    ],
+  ];
+  if (unaHoja) {
+    escribirTabla({
+      hoja: libro.addWorksheet("Resumen General"),
+      columnas: ["Sección", "Dato", "Valor", "E", "R"],
+      filas: [
+        ...datosResumen.map(([dato, valor]) => ["Cartera", dato, valor, "", ""]),
+        ...[...resumen.grupos, resumen.general].map((fila) => [
+          "Tabla operativa", fila.etiqueta, "", String(fila.e), String(fila.r),
+        ]),
+        ...[...resumen.sinContrato.grupos, resumen.sinContrato.general].map((fila) => [
+          "Oportunidades de reventa", fila.etiqueta, String(fila.total), "", "",
+        ]),
+      ],
+    });
+    return libro;
+  }
+
+  escribirTabla({
+    hoja: libro.addWorksheet("Resumen"),
+    columnas: ["Dato", "Valor"],
+    filas: datosResumen,
   });
 
   const hojaOperativa = libro.addWorksheet("Tabla Operativa");
@@ -203,43 +219,21 @@ export function libroResumen({
   return libro;
 }
 
-export function filtrarCandidatos(
-  candidatos: CandidatoEnvio[],
-  busqueda: string,
-  estado: EstadoFiltroEnvio,
-  ubicacion: string,
-): CandidatoEnvio[] {
-  const texto = busqueda.trim().toUpperCase();
-  const ubicacionBuscada = ubicacion.trim();
-  return candidatos.filter((cliente) => {
-    if (estado === "pendientes" && cliente.enviado) return false;
-    if (estado === "enviados" && !cliente.enviado) return false;
-    if (ubicacionBuscada && ubicacionDe(cliente) !== ubicacionBuscada) {
-      return false;
-    }
-    if (!texto) return true;
-    return [cliente.identificacion, cliente.nombreCliente, cliente.provincia]
-      .join(" ")
-      .toUpperCase()
-      .includes(texto);
-  });
-}
-
 export function libroEnvios({
   candidatos,
   conteos,
   registros,
   columnas,
+  libro = crearLibro(),
+  incluirResumen = true,
 }: {
   candidatos: CandidatoEnvio[];
   conteos: ConteoVendedor[];
   registros: RegistroEnvio[];
   columnas?: string[];
+  libro?: ExcelJS.Workbook;
+  incluirResumen?: boolean;
 }): ExcelJS.Workbook {
-  const libro = new ExcelJS.Workbook();
-  libro.creator = "Sistema de Ventas";
-  libro.created = new Date();
-
   const hojaClientes = libro.addWorksheet("Candidatos", {
     views: [{ state: "frozen", ySplit: 1 }],
   });
@@ -282,13 +276,16 @@ export function libroEnvios({
         .map((columna, indice) => (columnas.includes(columna) ? indice : -1))
         .filter((indice) => indice >= 0)
     : columnasClientes.map((_, indice) => indice);
+  const indicesVisibles = indices.length ? indices : columnasClientes.map((_, indice) => indice);
   escribirTabla({
     hoja: hojaClientes,
-    columnas: indices.map((indice) => columnasClientes[indice]),
-    filas: filasClientes.map((fila) => indices.map((indice) => fila[indice])),
+    columnas: indicesVisibles.map((indice) => columnasClientes[indice]),
+    filas: filasClientes.map((fila) => indicesVisibles.map((indice) => fila[indice])),
     rellenoPorFila: (_, indice) =>
       candidatos[indice].enviado ? RELLENO_ENVIADO : RELLENO_PENDIENTE,
   });
+
+  if (!incluirResumen) return libro;
 
   const hojaVendedores = libro.addWorksheet("Enviados por vendedor");
   escribirTabla({
@@ -321,4 +318,32 @@ export async function libroABuffer(
 ): Promise<Uint8Array> {
   const buffer = await libro.xlsx.writeBuffer();
   return new Uint8Array(buffer);
+}
+
+export function crearLibro(): ExcelJS.Workbook {
+  const libro = new ExcelJS.Workbook();
+  libro.creator = "Sistema de Ventas";
+  libro.created = new Date();
+  return libro;
+}
+
+export function libroClasificacion(
+  clientes: ClienteClasificado[],
+  libro = crearLibro(),
+): ExcelJS.Workbook {
+  escribirTabla({
+    hoja: libro.addWorksheet("Clasificación de clientes", {
+      views: [{ state: "frozen", ySplit: 1 }],
+    }),
+    columnas: ["Identificación", "Cliente", "Clasificación", "Contratos", "Cuotas vencidas", "Motivo"],
+    filas: clientes.map((cliente) => [
+      cliente.identificacion,
+      cliente.nombre,
+      NOMBRES_CLASIFICACION[cliente.clasificacion],
+      String(cliente.documentos),
+      String(cliente.vencidas),
+      MOTIVOS_CLASIFICACION[cliente.clasificacion],
+    ]),
+  });
+  return libro;
 }

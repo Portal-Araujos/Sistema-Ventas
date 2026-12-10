@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { type VendedorEnvio } from "@/lib/marketing";
 
 type Props = {
   cargaId: string;
   vendedores: VendedorEnvio[];
   claves: string[];
+  onConfigurarColumnas: () => void;
   onEnviado: () => void | Promise<void>;
 };
 
@@ -16,6 +18,7 @@ export default function EnviarTicket({
   vendedores,
   claves,
   onEnviado,
+  onConfigurarColumnas,
 }: Props) {
   const [vendedorId, setVendedorId] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -67,10 +70,11 @@ export default function EnviarTicket({
       <p className="text-xs font-bold uppercase tracking-wide text-gray-500">
         Envío de ticket
       </p>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+      <div className="flex flex-col gap-1">
         <label className="flex flex-1 flex-col gap-1 text-xs font-semibold text-gray-700">
           Vendedor
           <select
+            aria-describedby="envio-ticket-seleccion"
             value={vendedorId}
             onChange={(evento) => setVendedorId(evento.target.value)}
             className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-normal"
@@ -83,9 +87,18 @@ export default function EnviarTicket({
             ))}
           </select>
         </label>
-        <p className="text-xs font-semibold text-gray-700">
+        <p id="envio-ticket-seleccion" className="text-xs text-gray-700" aria-live="polite">
           <strong>{claves.length}</strong> cliente(s) seleccionado(s)
         </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onConfigurarColumnas}
+        >
+          Configurar columnas de exportación
+        </Button>
         <button
           type="button"
           disabled={enviando || !vendedorId || claves.length === 0}

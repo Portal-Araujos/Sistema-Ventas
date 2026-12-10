@@ -115,7 +115,7 @@ export type CargaMarketing = NonNullable<
   Awaited<ReturnType<typeof obtenerCarga>>
 >;
 
-export function analizarCarga(carga: CargaMarketing) {
+export function analizarCarga(carga: CargaMarketing, ahora?: Date) {
   return analizarCartera(
     {
       ...carga,
@@ -125,6 +125,7 @@ export function analizarCarga(carga: CargaMarketing) {
       ),
     },
     carga.clientes.map(aClienteCartera),
+    ahora,
   );
 }
 
@@ -153,15 +154,21 @@ export async function datosDeEnvios() {
       select: { numeroCedula: true, numContrato: true, createdAt: true },
       orderBy: { createdAt: "asc" },
     });
+    const enviosPorCliente = new Map<string, { registro: (typeof registros)[number]; fecha: number }[]>();
+    for (const registro of registros) {
+      const fecha = Date.parse(registro.fecha);
+      for (const cliente of registro.clientes) {
+        const historial = enviosPorCliente.get(cliente.clave) ?? [];
+        historial.push({ registro, fecha });
+        enviosPorCliente.set(cliente.clave, historial);
+      }
+    }
     const vendidos = new Map<string, Set<string>>();
     for (const venta of ventas) {
       if (!venta.numeroCedula?.trim() || !venta.numContrato.trim()) continue;
       const clave = claveIdentificacion(venta.numeroCedula);
-      const envio = registros.find(
-        (registro) =>
-          new Date(registro.fecha) <= venta.createdAt &&
-          registro.clientes.some((cliente) => cliente.clave === clave),
-      );
+      const fechaVenta = venta.createdAt.getTime();
+      const envio = enviosPorCliente.get(clave)?.find(({ fecha }) => fecha <= fechaVenta)?.registro;
       if (!envio) continue;
       const clientes = vendidos.get(envio.id) ?? new Set<string>();
       clientes.add(clave);
@@ -184,6 +191,7 @@ export async function datosDeEnvios() {
 export function tabValida(valor: string): TabSemaforo {
   if (
     valor === "resumen" ||
+    valor === "envios" ||
     valor === "clasificacion" ||
     valor === "general" ||
     valor === "sin-contrato"

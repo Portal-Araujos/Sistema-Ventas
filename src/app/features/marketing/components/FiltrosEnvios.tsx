@@ -6,10 +6,14 @@ type Props = {
   busqueda: string;
   onBusqueda: (valor: string) => void;
   estado: EstadoFiltroEnvio;
+  estados: ReadonlySet<string>;
   onEstado: (valor: EstadoFiltroEnvio) => void;
   ubicacion: string;
   onUbicacion: (valor: string) => void;
   ubicaciones: string[];
+  vendedor: string;
+  vendedores: string[];
+  onVendedor: (valor: string) => void;
   onLimpiar: () => void;
 };
 
@@ -17,10 +21,14 @@ export default function FiltrosEnvios({
   busqueda,
   onBusqueda,
   estado,
+  estados,
   onEstado,
   ubicacion,
   onUbicacion,
   ubicaciones,
+  vendedor,
+  vendedores,
+  onVendedor,
   onLimpiar,
 }: Props) {
   return (
@@ -48,8 +56,8 @@ export default function FiltrosEnvios({
             className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-normal"
           >
             <option value="todos">Todos</option>
-            <option value="pendientes">Pendientes</option>
-            <option value="enviados">Enviados</option>
+            {estados.has("pendientes") && <option value="pendientes">Pendientes</option>}
+            {estados.has("enviados") && <option value="enviados">Enviados</option>}
           </select>
         </label>
         <label className="flex flex-col gap-1 text-xs font-semibold text-gray-700">
@@ -63,6 +71,21 @@ export default function FiltrosEnvios({
             {ubicaciones.map((valor) => (
               <option key={valor} value={valor}>
                 {valor === "—" ? "Sin ubicación" : valor}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs font-semibold text-gray-700">
+          Vendedor de cartera
+          <select
+            value={vendedor}
+            onChange={(evento) => onVendedor(evento.target.value)}
+            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-normal"
+          >
+            <option value="">Todos</option>
+            {vendedores.map((valor) => (
+              <option key={valor} value={valor}>
+                {valor === "—" ? "Sin vendedor" : valor}
               </option>
             ))}
           </select>

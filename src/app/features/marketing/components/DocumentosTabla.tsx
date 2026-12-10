@@ -19,6 +19,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+import TamanoPagina, { type FilasPorPagina } from "./TamanoPagina";
+
 const CLASES_ESTADO: Record<EstadoSemaforo, string> = {
   VERDE: "bg-green-100 hover:bg-green-200",
   AMARILLO: "bg-yellow-100 hover:bg-yellow-200",
@@ -35,6 +37,9 @@ type Props = {
   pagina: number;
   porPagina: number;
   total: number;
+  cargando: boolean;
+  tamano: FilasPorPagina;
+  onTamano: (valor: FilasPorPagina) => void;
   onPagina: (pagina: number) => void;
   onVerPagados: (identificacion: string) => void;
   esSinContrato?: boolean;
@@ -49,6 +54,9 @@ export default function DocumentosTabla({
   pagina,
   porPagina,
   total,
+  cargando,
+  tamano,
+  onTamano,
   onPagina,
   onVerPagados,
   esSinContrato = false,
@@ -60,7 +68,7 @@ export default function DocumentosTabla({
   const paginas = Math.max(1, Math.ceil(total / porPagina));
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white">
+    <div aria-busy={cargando} className="rounded-xl border border-gray-200 bg-white [overflow-anchor:none]">
       <div className="flex flex-col gap-2 border-b border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm font-semibold text-gray-700">
           {total.toLocaleString("es-EC")}{" "}
@@ -71,7 +79,9 @@ export default function DocumentosTabla({
         </Button>
       </div>
 
-      {documentos.length === 0 ? (
+      {cargando && documentos.length === 0 ? (
+        <p role="status" className="p-8 text-center text-sm text-gray-500">Cargando documentos…</p>
+      ) : documentos.length === 0 ? (
         <p className="p-8 text-center text-sm text-gray-500">
           No hay {esSinContrato ? "clientes" : "documentos"} para mostrar con
           los filtros seleccionados.
@@ -117,7 +127,7 @@ export default function DocumentosTabla({
               })}
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody inert={cargando} className={cargando ? "opacity-50" : undefined}>
             {documentos.map((documento) => (
               <TableRow
                 key={documento.id}
@@ -160,20 +170,23 @@ export default function DocumentosTabla({
         <span>
           Página {pagina} de {paginas}
         </span>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <TamanoPagina valor={tamano} onChange={onTamano} />
           <button
             type="button"
             disabled={pagina <= 1}
-            onClick={() => onPagina(Math.max(1, pagina - 1))}
-            className="rounded border border-gray-300 px-3 py-1 disabled:opacity-40"
+            aria-disabled={cargando || pagina <= 1}
+            onClick={() => { if (!cargando) onPagina(pagina - 1); }}
+            className="rounded border border-gray-300 px-3 py-1 disabled:opacity-40 aria-disabled:opacity-40"
           >
             Anterior
           </button>
           <button
             type="button"
             disabled={pagina >= paginas}
-            onClick={() => onPagina(Math.min(paginas, pagina + 1))}
-            className="rounded border border-gray-300 px-3 py-1 disabled:opacity-40"
+            aria-disabled={cargando || pagina >= paginas}
+            onClick={() => { if (!cargando) onPagina(pagina + 1); }}
+            className="rounded border border-gray-300 px-3 py-1 disabled:opacity-40 aria-disabled:opacity-40"
           >
             Siguiente
           </button>

@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarDays, Download } from "lucide-react";
+import { CalendarDays, ChevronDown, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu } from "radix-ui";
 import {
   COLUMNAS_SEMAFORO,
   COLUMNAS_ENVIOS,
@@ -27,6 +28,7 @@ import EnviosVendedores from "./EnviosVendedores";
 import FiltrosDocumentos from "./FiltrosDocumentos";
 import HistorialPagadosDialog from "./HistorialPagadosDialog";
 import ModalColumnas from "./ModalColumnas";
+import type { FilasPorPagina } from "./TamanoPagina";
 import ResumenGeneral from "./ResumenGeneral";
 
 type Snapshot = {
@@ -35,6 +37,7 @@ type Snapshot = {
   tab: TabSemaforo;
   filtros: FiltrosSemaforo;
   pagina: number;
+  tamano: FilasPorPagina;
   orden: OrdenSemaforo | null;
 };
 
@@ -51,7 +54,12 @@ const PESTANAS: { id: TabSemaforo; etiqueta: string }[] = [
 ];
 
 function claveDe(snapshot: Snapshot): string {
+  if (esVistaAuxiliar(snapshot.tab)) return JSON.stringify([snapshot.empresaId, snapshot.cargaId, "auxiliar"]);
   return JSON.stringify(snapshot);
+}
+
+function esVistaAuxiliar(tab: TabSemaforo) {
+  return tab === "envios" || tab === "clasificacion";
 }
 
 export default function SemaforoAdmin() {
@@ -71,6 +79,7 @@ export default function SemaforoAdmin() {
   const [filtros, setFiltros] = useState<FiltrosSemaforo>({
     ...FILTROS_SEMAFORO_VACIOS,
   });
+  const [tamano, setTamano] = useState<FilasPorPagina>(25);
   const [pagina, setPagina] = useState(1);
   const [orden, setOrden] = useState<OrdenSemaforo | null>(null);
   const [columnasVisibles, setColumnasVisibles] = useState<string[]>([
@@ -84,6 +93,10 @@ export default function SemaforoAdmin() {
   const [pagados, setPagados] = useState<DocumentoPagado[]>([]);
   const [cargandoPagados, setCargandoPagados] = useState(false);
   const [exportando, setExportando] = useState(false);
+  const [filtroClasificacion, setFiltroClasificacion] = useState("");
+  const [busquedaClasificacion, setBusquedaClasificacion] = useState("");
+  const [vendedorEnvios, setVendedorEnvios] = useState("");
+  const [cargaPendiente, setCargaPendiente] = useState(false);
   const [busquedaEnvios, setBusquedaEnvios] = useState("");
   const [estadoEnvios, setEstadoEnvios] = useState<EstadoFiltroEnvio>("todos");
   const [ubicacionEnvios, setUbicacionEnvios] = useState("");
@@ -105,17 +118,21 @@ export default function SemaforoAdmin() {
     setCargaIdSeleccionada("");
   };
   const claveCargadaRef = useRef<string | null>(null);
-  const solicitudRef = useRef(0);
+  const solicitudRef = useRef<AbortController | null>(null);
 
   const cargar = useCallback(async (snapshot: Snapshot) => {
     setError("");
-    const solicitud = ++solicitudRef.current;
+    setCargaPendiente(true);
+    solicitudRef.current?.abort();
+    const solicitud = new AbortController();
+    solicitudRef.current = solicitud;
     try {
       const parametros = new URLSearchParams();
       parametros.set("empresaId", snapshot.empresaId);
       if (snapshot.cargaId) parametros.set("cargaId", snapshot.cargaId);
       parametros.set("tab", snapshot.tab);
       parametros.set("pagina", String(snapshot.pagina));
+      parametros.set("porPagina", String(snapshot.tamano));
       for (const [clave, valor] of Object.entries(snapshot.filtros)) {
         if (valor) parametros.set(clave, valor);
       }
@@ -125,19 +142,27 @@ export default function SemaforoAdmin() {
       }
       const respuesta = await fetch(
         `/api/marketing/cartera?${parametros.toString()}`,
-        { cache: "no-store" },
+        { cache: "no-store", signal: solicitud.signal },
       );
       if (!respuesta.ok) throw new Error("No se pudo cargar la cartera");
       const recibidos = (await respuesta.json()) as SemaforoResponse;
       if (solicitud === solicitudRef.current) setDatos(recibidos);
     } catch {
-      setError("No se pudo cargar la cartera de Marketing.");
+      if (solicitud === solicitudRef.current) {
+        claveCargadaRef.current = null;
+        setDatos(null);
+        setError("No se pudo cargar la cartera de Marketing.");
+      }
+    } finally {
+      if (solicitud === solicitudRef.current) setCargaPendiente(false);
     }
   }, []);
 
   const recargar = useCallback(
     (snapshot: Snapshot) => {
-      claveCargadaRef.current = claveDe(snapshot);
+      const clave = claveDe(snapshot);
+      if (claveCargadaRef.current === clave) return;
+      claveCargadaRef.current = clave;
       void cargar(snapshot);
     },
     [cargar],
@@ -149,6 +174,7 @@ export default function SemaforoAdmin() {
     tab,
     filtros,
     pagina,
+    tamano,
     orden,
   };
 
@@ -157,9 +183,11 @@ export default function SemaforoAdmin() {
     if (claveCargadaRef.current === claveActual) return;
     recargar(snapshotActual);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [empresaId, cargaIdSeleccionada, tab, filtros, pagina, orden, recargar]);
+  }, [empresaId, cargaIdSeleccionada, tab, filtros, pagina, tamano, orden, recargar]);
 
   const cambiarSemana = (id: string) => {
+    setVendedorEnvios("");
+    setUbicacionEnvios("");
     setCargaIdSeleccionada(id);
     setPagina(1);
     recargar({ ...snapshotActual, cargaId: id, pagina: 1 });
@@ -202,6 +230,9 @@ export default function SemaforoAdmin() {
   };
 
   const despuesDeCargar = () => {
+    claveCargadaRef.current = null;
+    setVendedorEnvios("");
+    setUbicacionEnvios("");
     setCargaIdSeleccionada("");
     setPagina(1);
     recargar({ ...snapshotActual, cargaId: "", pagina: 1 });
@@ -231,15 +262,20 @@ export default function SemaforoAdmin() {
     }
   };
 
-  const exportarExcel = async () => {
+  const exportarExcel = async (alcance: "actual" | "consolidado") => {
     setExportando(true);
     setError("");
     try {
       const parametros = new URLSearchParams();
       if (datos?.carga?.id) parametros.set("cargaId", datos.carga.id);
       parametros.set("tab", tab);
+      parametros.set("alcance", alcance);
+      if (tab === "clasificacion" || alcance === "consolidado") {
+        parametros.set("clasificacion", filtroClasificacion);
+        parametros.set("busquedaClasificacion", busquedaClasificacion);
+      }
 
-      if (tab !== "resumen" && tab !== "envios") {
+      if (alcance === "consolidado" || (tab !== "resumen" && !esVistaAuxiliar(tab))) {
         for (const [clave, valor] of Object.entries(filtros)) {
           if (valor) parametros.set(clave, valor);
         }
@@ -250,9 +286,10 @@ export default function SemaforoAdmin() {
         parametros.set("columnas", columnasVisibles.join(","));
       }
 
-      if (tab === "envios") {
-        parametros.set("columnas", columnasEnvios.join(","));
-        if (busquedaEnvios) parametros.set("busqueda", busquedaEnvios);
+      if (tab === "envios" || alcance === "consolidado") {
+        parametros.set("columnasEnvios", columnasEnvios.join(","));
+        if (vendedorEnvios) parametros.set("vendedorEnvios", vendedorEnvios);
+        if (busquedaEnvios) parametros.set("busquedaEnvios", busquedaEnvios);
         if (estadoEnvios !== "todos") parametros.set("estado", estadoEnvios);
         if (ubicacionEnvios) parametros.set("ubicacion", ubicacionEnvios);
         if (ordenUbicacionEnvios) {
@@ -307,6 +344,8 @@ export default function SemaforoAdmin() {
         empresas={empresas}
         onCambiarEmpresa={(id) => {
           setDatos(null);
+          setVendedorEnvios("");
+          setUbicacionEnvios("");
           setEmpresaId(id);
           setCargaIdSeleccionada("");
           setPagina(1);
@@ -314,12 +353,6 @@ export default function SemaforoAdmin() {
         onCrearEmpresa={crearEmpresa}
         onCargado={despuesDeCargar}
       />
-      {tab === "envios" && (
-        <Button variant="outline" onClick={() => setModalColumnas(true)}>
-          Configurar columnas de exportación
-        </Button>
-      )}
-
       <div className="rounded-xl border border-gray-200 bg-white p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <label className="flex flex-col gap-2 text-sm text-gray-700 sm:flex-row sm:items-center">
@@ -342,16 +375,39 @@ export default function SemaforoAdmin() {
               ))}
             </select>
           </label>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void exportarExcel()}
-            disabled={exportando || !datos?.carga || tab === "clasificacion"}
-            className="self-start"
-          >
-            <Download size={16} className="mr-2" aria-hidden="true" />
-            {exportando ? "Exportando…" : "Exportar Excel"}
-          </Button>
+          <DropdownMenu.Root modal={false}>
+            <DropdownMenu.Trigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={exportando || cargaPendiente || !datos?.carga}
+              >
+                <Download size={16} aria-hidden="true" />
+                {exportando ? "Exportando…" : "Descargar Excel"}
+                <ChevronDown size={16} aria-hidden="true" />
+              </Button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                align="end"
+                sideOffset={6}
+                className="z-50 min-w-52 rounded-md border border-gray-200 bg-white p-1 text-sm text-gray-900 shadow-md"
+              >
+                <DropdownMenu.Item
+                  className="cursor-pointer rounded px-3 py-2 outline-none data-[highlighted]:bg-gray-100"
+                  onSelect={() => void exportarExcel("actual")}
+                >
+                  Hoja actual
+                </DropdownMenu.Item>
+                <DropdownMenu.Item
+                  className="cursor-pointer rounded px-3 py-2 outline-none data-[highlighted]:bg-gray-100"
+                  onSelect={() => void exportarExcel("consolidado")}
+                >
+                  Consolidado (todas las pestañas)
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
         </div>
       </div>
 
@@ -442,11 +498,15 @@ export default function SemaforoAdmin() {
         ))}
       </div>
 
-      {tab === "envios" ? (
+      {cargaPendiente && (esVistaAuxiliar(tab) || tab === "resumen") ? (
+        <p role="status" className="text-sm text-gray-500">Cargando cartera…</p>
+      ) : tab === "envios" ? (
         datos?.carga ? (
           <EnviosVendedores
             key={datos.carga.id}
-            cargaId={cargaIdSeleccionada || datos?.carga?.id || ""}
+            cargaId={datos.carga.id}
+            vendedor={vendedorEnvios}
+            onVendedor={setVendedorEnvios}
             busqueda={busquedaEnvios}
             onBusqueda={setBusquedaEnvios}
             estado={estadoEnvios}
@@ -455,6 +515,7 @@ export default function SemaforoAdmin() {
             onUbicacion={setUbicacionEnvios}
             ordenUbicacion={ordenUbicacionEnvios}
             onOrdenUbicacion={setOrdenUbicacionEnvios}
+            onConfigurarColumnas={() => setModalColumnas(true)}
           />
         ) : (
           <p className="text-sm text-gray-500">No hay cartera seleccionada.</p>
@@ -464,6 +525,10 @@ export default function SemaforoAdmin() {
           <ClasificacionClientes
             key={datos.carga.id}
             cargaId={datos.carga.id}
+            filtro={filtroClasificacion}
+            busqueda={busquedaClasificacion}
+            onFiltro={setFiltroClasificacion}
+            onBusqueda={setBusquedaClasificacion}
           />
         ) : (
           <p className="text-sm text-gray-500">
@@ -491,7 +556,13 @@ export default function SemaforoAdmin() {
             columnasVisibles={columnasVisibles}
             onConfigurar={() => setModalColumnas(true)}
             pagina={datos?.pagina ?? pagina}
-            porPagina={datos?.porPagina ?? 15}
+            porPagina={datos?.porPagina ?? 25}
+            tamano={tamano}
+            onTamano={(valor) => {
+              setTamano(valor);
+              setPagina(1);
+            }}
+            cargando={cargaPendiente}
             total={datos?.totalDocumentos ?? 0}
             onPagina={cambiarPagina}
             onVerPagados={(identificacion) => void verPagados(identificacion)}

@@ -5,6 +5,8 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import Link from "next/link";
 import {
   etiquetaMotivos,
+  filtrarCandidatos,
+  vendedorDe,
   ordenarPorUbicacion,
   ubicacionDe,
   type CandidatoEnvio,
@@ -16,7 +18,7 @@ import {
 import EnviarTicket from "./EnviarTicket";
 import FiltrosEnvios from "./FiltrosEnvios";
 
-const POR_PAGINA = 15;
+import TamanoPagina, { type FilasPorPagina } from "./TamanoPagina";
 
 type Props = {
   cargaId: string;
@@ -26,8 +28,11 @@ type Props = {
   onEstado: (valor: EstadoFiltroEnvio) => void;
   ubicacion: string;
   onUbicacion: (valor: string) => void;
+  vendedor: string;
+  onVendedor: (valor: string) => void;
   ordenUbicacion: OrdenUbicacion | null;
   onOrdenUbicacion: (valor: OrdenUbicacion | null) => void;
+  onConfigurarColumnas: () => void;
 };
 
 type RegistroResumen = {
@@ -66,12 +71,16 @@ export default function EnviosVendedores({
   onEstado,
   ubicacion,
   onUbicacion,
+  vendedor,
+  onVendedor,
   ordenUbicacion,
   onOrdenUbicacion,
+  onConfigurarColumnas,
 }: Props) {
   const [datos, setDatos] = useState<EnvioResponse | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
+  const [tamano, setTamano] = useState<FilasPorPagina>(25);
   const [pagina, setPagina] = useState(1);
   const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
 
@@ -110,38 +119,44 @@ export default function EnviosVendedores({
     void cargar();
   }, [cargar]);
 
-  const ubicaciones = useMemo(() => {
-    const valores = new Set(
-      (datos?.candidatos ?? []).map((cliente) => ubicacionDe(cliente)),
+  const opciones = useMemo(() => {
+    const candidatos = datos?.candidatos ?? [];
+    const ubicaciones = new Set(
+      filtrarCandidatos(candidatos, busqueda, estado, "", vendedor).map(ubicacionDe),
     );
-    return [...valores].sort((a, b) => a.localeCompare(b, "es"));
-  }, [datos]);
+    const vendedores = new Set(
+      filtrarCandidatos(candidatos, busqueda, estado, ubicacion).map(vendedorDe),
+    );
+    const estados = new Set(
+      filtrarCandidatos(candidatos, busqueda, "todos", ubicacion, vendedor)
+        .map((cliente) => cliente.enviado ? "enviados" : "pendientes"),
+    );
+
+    // Keep the selected value visible if a search or a new send leaves no matches.
+    if (ubicacion) ubicaciones.add(ubicacion);
+    if (vendedor) vendedores.add(vendedor);
+    if (estado !== "todos") estados.add(estado);
+
+    return {
+      ubicaciones: [...ubicaciones].sort((a, b) => a.localeCompare(b, "es")),
+      vendedores: [...vendedores].sort((a, b) => a.localeCompare(b, "es")),
+      estados,
+    };
+  }, [datos, busqueda, estado, ubicacion, vendedor]);
 
   const filtrados = useMemo(() => {
-    const texto = busqueda.trim().toUpperCase();
-    const ubicacionBuscada = ubicacion.trim();
-    const resultados = (datos?.candidatos ?? []).filter((cliente) => {
-      if (estado === "pendientes" && cliente.enviado) return false;
-      if (estado === "enviados" && !cliente.enviado) return false;
-      if (ubicacionBuscada && ubicacionDe(cliente) !== ubicacionBuscada) {
-        return false;
-      }
-      if (!texto) return true;
-      return [cliente.identificacion, cliente.nombreCliente, cliente.provincia]
-        .join(" ")
-        .toUpperCase()
-        .includes(texto);
-    });
+    const resultados = filtrarCandidatos(datos?.candidatos ?? [], busqueda, estado, ubicacion, vendedor);
     return ordenUbicacion
       ? ordenarPorUbicacion(resultados, ordenUbicacion)
       : resultados;
-  }, [datos, estado, busqueda, ubicacion, ordenUbicacion]);
+  }, [datos, estado, busqueda, ubicacion, vendedor, ordenUbicacion]);
 
-  const paginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
+  const porPagina = tamano === "todos" ? Math.max(1, filtrados.length) : tamano;
+  const paginas = Math.max(1, Math.ceil(filtrados.length / porPagina));
   const paginaActual = Math.min(pagina, paginas);
   const visibles = filtrados.slice(
-    (paginaActual - 1) * POR_PAGINA,
-    paginaActual * POR_PAGINA,
+    (paginaActual - 1) * porPagina,
+    paginaActual * porPagina,
   );
   const pendientesVisibles = visibles.filter((cliente) => !cliente.enviado);
   const todosVisiblesSeleccionados =
@@ -193,6 +208,7 @@ export default function EnviosVendedores({
     onBusqueda("");
     onEstado("todos");
     onUbicacion("");
+    onVendedor("");
     onOrdenUbicacion(null);
     setPagina(1);
   };
@@ -234,7 +250,14 @@ export default function EnviosVendedores({
             onEstado={cambiarEstado}
             ubicacion={ubicacion}
             onUbicacion={cambiarUbicacion}
-            ubicaciones={ubicaciones}
+            ubicaciones={opciones.ubicaciones}
+            vendedor={vendedor}
+            vendedores={opciones.vendedores}
+            estados={opciones.estados}
+            onVendedor={(valor) => {
+              onVendedor(valor);
+              setPagina(1);
+            }}
             onLimpiar={limpiarFiltros}
           />
           <EnviarTicket
@@ -242,6 +265,7 @@ export default function EnviosVendedores({
             vendedores={datos?.vendedores ?? []}
             claves={[...seleccion]}
             onEnviado={despuesDeEnviar}
+            onConfigurarColumnas={onConfigurarColumnas}
           />
         </div>
       </div>
@@ -373,7 +397,7 @@ export default function EnviosVendedores({
           </table>
         </div>
 
-        <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-3 text-sm">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-sm">
           <button
             type="button"
             className="rounded-md border border-gray-300 px-3 py-1"
@@ -391,6 +415,7 @@ export default function EnviosVendedores({
           >
             Seleccionar todos los pendientes filtrados
           </button>
+          <TamanoPagina valor={tamano} onChange={(valor) => { setTamano(valor); setPagina(1); }} />
           <button
             type="button"
             disabled={paginaActual <= 1}

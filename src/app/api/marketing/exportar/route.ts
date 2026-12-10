@@ -1,3 +1,5 @@
+import { clasificarCarga } from "@/lib/marketing/clasificacion-consulta";
+import { filtrarClasificacion } from "@/lib/marketing/clasificacion";
 import { NextResponse } from "next/server";
 import {
   forbiddenResponse,
@@ -27,6 +29,8 @@ import {
 } from "@/lib/marketing/consulta";
 import {
   columnasValidas,
+  crearLibro,
+  libroClasificacion,
   filtrarCandidatos,
   libroABuffer,
   libroDocumentos,
@@ -73,72 +77,85 @@ export async function GET(request: Request) {
     const tab = tabValida(params.get("tab") || "resumen");
     const cargaId = params.get("cargaId") || "";
 
-    let libro;
-    if (tab === "envios") {
-      const [carga, envios] = await Promise.all([
-        obtenerCarga(cargaId),
-        datosDeEnvios(),
-      ]);
-      const candidatos = carga
-        ? construirCandidatos(
-            analizarCarga(carga),
-            carga.clientes.map(aClienteCartera),
-            envios.estados,
-          )
-        : [];
+    const consolidado = params.get("alcance") === "consolidado";
+    const incluyeEnvios = consolidado || tab === "envios";
+    const incluyeClasificacion = consolidado || tab === "clasificacion";
+    const carga = await obtenerCarga(cargaId);
+    if (!carga) {
+      return NextResponse.json(
+        { error: "No hay una carga de Marketing disponible" },
+        { status: 404 },
+      );
+    }
+
+    const [envios, clasificacion] = await Promise.all([
+      incluyeEnvios ? datosDeEnvios() : null,
+      incluyeClasificacion ? clasificarCarga(carga) : null,
+    ]);
+    const libro = crearLibro();
+    const analisis = tab === "clasificacion" && !consolidado ? null : analizarCarga(carga);
+    if (analisis && (consolidado || tab === "resumen")) {
+      libroResumen({ analisis, libro, unaHoja: !consolidado });
+    }
+    if (clasificacion) {
+      libroClasificacion(
+        filtrarClasificacion(
+          clasificacion,
+          params.get("clasificacion") ?? "",
+          params.get("busquedaClasificacion") ?? "",
+        ),
+        libro,
+      );
+    }
+
+    const tabsDocumentos: TabSemaforo[] = consolidado
+      ? [...GRUPOS_SEMAFORO.map((grupo) => grupo.id), "general", "sin-contrato"]
+      : tab === "resumen" || tab === "clasificacion" || tab === "envios" ? [] : [tab];
+    if (analisis && tabsDocumentos.length) {
+      const columnas = columnasValidas((params.get("columnas") ?? "").split(",").map((columna) => columna.trim()));
+      const filtros = filtrosDeParams(params);
+      const orden = ordenDeParams(params);
+      for (const hoja of tabsDocumentos) {
+        const documentos = ordenarDocumentos(
+          filtrarDocumentos(
+            baseDocumentosDe(analisis, hoja),
+            filtros,
+            hoja,
+          ),
+          orden,
+        );
+        libroDocumentos({ documentos, columnas, nombreHoja: etiquetaTab(hoja), libro });
+      }
+    }
+
+    if (analisis && envios) {
+      const candidatos = construirCandidatos(
+        analisis,
+        carga.clientes.map(aClienteCartera),
+        envios.estados,
+      );
       const candidatosFiltrados = filtrarCandidatos(
         candidatos,
-        params.get("busqueda") ?? "",
+        params.get("busquedaEnvios") ?? (tab === "envios" ? params.get("busqueda") : "") ?? "",
         estadoDeParams(params.get("estado") ?? ""),
         params.get("ubicacion") ?? "",
+        params.get("vendedorEnvios") ?? "",
       );
-      const ordenUbicacion = ordenUbicacionDeParams(
-        params.get("ordenUbicacion") ?? "",
-      );
-      libro = libroEnvios({
-        columnas: (params.get("columnas") ?? "").split(",").filter(Boolean),
+      const ordenUbicacion = ordenUbicacionDeParams(params.get("ordenUbicacion") ?? "");
+      libroEnvios({
+        libro,
+        incluirResumen: consolidado,
+        columnas: (params.get("columnasEnvios") ?? (tab === "envios" ? params.get("columnas") : "") ?? "").split(",").filter(Boolean),
         candidatos: ordenUbicacion
           ? ordenarPorUbicacion(candidatosFiltrados, ordenUbicacion)
           : candidatosFiltrados,
         conteos: envios.conteos,
         registros: envios.registros,
       });
-    } else {
-      const carga = await obtenerCarga(cargaId);
-      if (!carga) {
-        return NextResponse.json(
-          { error: "No hay una carga de Marketing disponible" },
-          { status: 404 },
-        );
-      }
-      const analisis = analizarCarga(carga);
-      if (tab === "resumen") {
-        libro = libroResumen({ analisis });
-      } else {
-        const columnas = columnasValidas(
-          (params.get("columnas") ?? "")
-            .split(",")
-            .map((columna) => columna.trim())
-            .filter(Boolean),
-        );
-        const documentos = ordenarDocumentos(
-          filtrarDocumentos(
-            baseDocumentosDe(analisis, tab),
-            filtrosDeParams(params),
-            tab,
-          ),
-          ordenDeParams(params),
-        );
-        libro = libroDocumentos({
-          documentos,
-          columnas,
-          nombreHoja: etiquetaTab(tab),
-        });
-      }
     }
 
     const bytes = await libroABuffer(libro);
-    const nombre = `Marketing_${NOMBRES_ARCHIVO[tab]}_${new Date()
+    const nombre = `Marketing_${consolidado ? "Consolidado" : NOMBRES_ARCHIVO[tab]}_${new Date()
       .toISOString()
       .slice(0, 10)}.xlsx`;
 

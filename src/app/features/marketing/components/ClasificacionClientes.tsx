@@ -9,26 +9,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-type Clase = "BAJO" | "MEDIO" | "PREMIUM" | "REVISION";
-type Cliente = {
-  identificacion: string;
-  nombre: string;
-  documentos: number;
-  vencidas: number;
-  clasificacion: Clase;
-};
-const NOMBRES: Record<Clase, string> = {
-  BAJO: "Bajo",
-  MEDIO: "Medio",
-  PREMIUM: "Premium",
-  REVISION: "Por revisar",
-};
-const MOTIVOS: Record<Clase, string> = {
-  BAJO: "Tiene al menos una cuota vencida.",
-  MEDIO: "Actualmente al dia; se observo un atraso anterior.",
-  PREMIUM: "Al dia, sin atrasos observados en las carteras disponibles.",
-  REVISION: "Faltan datos de cuotas vencidas.",
-};
+import {
+  filtrarClasificacion,
+  NOMBRES_CLASIFICACION as NOMBRES,
+  MOTIVOS_CLASIFICACION as MOTIVOS,
+  type Clase,
+  type ClienteClasificado,
+} from "@/lib/marketing/clasificacion";
+import TamanoPagina, { type FilasPorPagina } from "./TamanoPagina";
+
 const COLORES: Record<Clase, string> = {
   BAJO: "bg-red-100 text-red-800",
   MEDIO: "bg-yellow-100 text-yellow-800",
@@ -38,12 +27,19 @@ const COLORES: Record<Clase, string> = {
 
 export default function ClasificacionClientes({
   cargaId,
+  filtro,
+  busqueda,
+  onFiltro,
+  onBusqueda,
 }: {
   cargaId: string;
+  filtro: string;
+  busqueda: string;
+  onFiltro: (valor: string) => void;
+  onBusqueda: (valor: string) => void;
 }) {
-  const [clientes, setClientes] = useState<Cliente[]>([]);
-  const [filtro, setFiltro] = useState("");
-  const [busqueda, setBusqueda] = useState("");
+  const [clientes, setClientes] = useState<ClienteClasificado[]>([]);
+  const [tamano, setTamano] = useState<FilasPorPagina>(25);
   const [pagina, setPagina] = useState(1);
   const [estado, setEstado] = useState<"cargando" | "listo" | "error">(
     "cargando",
@@ -56,7 +52,7 @@ export default function ClasificacionClientes({
     )
       .then(async (respuesta) => {
         if (!respuesta.ok) throw new Error();
-        const datos: { clientes: Cliente[] } = await respuesta.json();
+        const datos: { clientes: ClienteClasificado[] } = await respuesta.json();
         setClientes(datos.clientes);
         setEstado("listo");
       })
@@ -65,17 +61,12 @@ export default function ClasificacionClientes({
       });
     return () => control.abort();
   }, [cargaId]);
-  const filtrados = useMemo(() => {
-    const texto = busqueda.trim().toLocaleLowerCase();
-    return clientes.filter(
-      (cliente) =>
-        (!filtro || cliente.clasificacion === filtro) &&
-        `${cliente.nombre} ${cliente.identificacion}`
-          .toLocaleLowerCase()
-          .includes(texto),
-    );
-  }, [clientes, filtro, busqueda]);
-  const paginas = Math.max(1, Math.ceil(filtrados.length / 15));
+  const filtrados = useMemo(
+    () => filtrarClasificacion(clientes, filtro, busqueda),
+    [clientes, filtro, busqueda],
+  );
+  const porPagina = tamano === "todos" ? Math.max(1, filtrados.length) : tamano;
+  const paginas = Math.max(1, Math.ceil(filtrados.length / porPagina));
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-3 rounded-xl border border-gray-200 bg-white p-4 text-sm">
@@ -86,7 +77,7 @@ export default function ClasificacionClientes({
             placeholder="Nombre o identificacion"
             value={busqueda}
             onChange={(e) => {
-              setBusqueda(e.target.value);
+              onBusqueda(e.target.value);
               setPagina(1);
             }}
           />
@@ -97,7 +88,7 @@ export default function ClasificacionClientes({
             className="rounded-md border border-gray-300 bg-white px-3 py-2 font-normal"
             value={filtro}
             onChange={(e) => {
-              setFiltro(e.target.value);
+              onFiltro(e.target.value);
               setPagina(1);
             }}
           >
@@ -139,7 +130,7 @@ export default function ClasificacionClientes({
             </TableHeader>
             <TableBody>
               {filtrados
-                .slice((pagina - 1) * 15, pagina * 15)
+                .slice((pagina - 1) * porPagina, pagina * porPagina)
                 .map((cliente) => (
                   <TableRow key={cliente.identificacion}>
                     <TableCell>
@@ -172,7 +163,8 @@ export default function ClasificacionClientes({
           <span>
             Pagina {pagina} de {paginas}
           </span>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <TamanoPagina valor={tamano} onChange={(valor) => { setTamano(valor); setPagina(1); }} />
             <button
               type="button"
               disabled={pagina <= 1}
