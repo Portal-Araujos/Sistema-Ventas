@@ -101,7 +101,7 @@ export default function HistorialDespachosPage() {
     let htmlFilasDetalle = "";
     const mapaTotales: Record<
       string,
-      { sku: string; prendaColorTalla: string; cantidadTotal: number }
+      { sku: string; prendaColorTalla: string; genero: string; cantidadTotal: number }
     > = {};
     let htmlSaldosContratos = "";
 
@@ -122,9 +122,10 @@ export default function HistorialDespachosPage() {
         const color = p.color || "-";
         const talla = p.talla || "-";
         const prendaColorTalla = `${prendaNombre} (${color}, ${talla})`;
-        const key = `${sku}_${prendaColorTalla}`;
+        const genero = p.genero || "UNISEX";
+        const key = JSON.stringify([sku, prendaColorTalla, genero]);
         if (!mapaTotales[key])
-          mapaTotales[key] = { sku, prendaColorTalla, cantidadTotal: 0 };
+          mapaTotales[key] = { sku, prendaColorTalla, genero, cantidadTotal: 0 };
         mapaTotales[key].cantidadTotal += p.cantidad || 1;
 
         htmlFilasDetalle += `
@@ -146,7 +147,7 @@ export default function HistorialDespachosPage() {
 
     let htmlFilasTotales = "";
     Object.values(mapaTotales).forEach((item) => {
-      htmlFilasTotales += `<tr><td style="font-weight:bold;">${item.sku}</td><td>${item.prendaColorTalla}</td><td style="text-align:center; font-weight:bold; font-size:13px;">${item.cantidadTotal}</td></tr>`;
+      htmlFilasTotales += `<tr><td style="font-weight:bold;">${item.sku}</td><td>${item.prendaColorTalla}</td><td>${item.genero}</td><td style="text-align:center; font-weight:bold; font-size:13px;">${item.cantidadTotal}</td></tr>`;
     });
 
     printWindow.document.write(`
@@ -189,7 +190,7 @@ export default function HistorialDespachosPage() {
             <div class="resumen-col">
               <h2 style="font-size:11px; margin-bottom:5px; text-align:center;">2. RESUMEN DE BULTO (TOTALES)</h2>
               <table class="totales">
-                <thead><tr><th>SKU</th><th>Prenda (Color y Talla)</th><th style="text-align:center;">Cantidad</th></tr></thead>
+                <thead><tr><th>SKU</th><th>Prenda (Color/Talla)</th><th>Género</th><th style="text-align:center;">Cantidad</th></tr></thead>
                 <tbody>${htmlFilasTotales}</tbody>
               </table>
             </div>
@@ -240,7 +241,7 @@ export default function HistorialDespachosPage() {
 
     const mapaTotales: Record<
       string,
-      { sku: string; prendaColorTalla: string; cantidadTotal: number }
+      { sku: string; prendaColorTalla: string; genero: string; cantidadTotal: number }
     > = {};
     const saldosRows: any[][] = [];
 
@@ -259,10 +260,11 @@ export default function HistorialDespachosPage() {
         const color = p.color || "-";
         const talla = p.talla || "-";
         const prendaColorTalla = `${prendaNombre} (${color}, ${talla})`;
-        const key = `${sku}_${prendaColorTalla}`;
+        const genero = p.genero || "UNISEX";
+        const key = JSON.stringify([sku, prendaColorTalla, genero]);
 
         if (!mapaTotales[key])
-          mapaTotales[key] = { sku, prendaColorTalla, cantidadTotal: 0 };
+          mapaTotales[key] = { sku, prendaColorTalla, genero, cantidadTotal: 0 };
         mapaTotales[key].cantidadTotal += p.cantidad || 1;
 
         rows.push([
@@ -284,9 +286,9 @@ export default function HistorialDespachosPage() {
 
     // 3. Totales
     rows.push(["2. RESUMEN DE BULTO (TOTALES)"]);
-    rows.push(["SKU", "Prenda (Color y Talla)", "Cantidad"]);
+    rows.push(["SKU", "Prenda (Color/Talla)", "Género", "Cantidad"]);
     Object.values(mapaTotales).forEach((item) => {
-      rows.push([item.sku, item.prendaColorTalla, item.cantidadTotal]);
+      rows.push([item.sku, item.prendaColorTalla, item.genero, item.cantidadTotal]);
     });
 
     rows.push([]);

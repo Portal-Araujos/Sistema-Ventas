@@ -27,6 +27,8 @@ import {
   Briefcase,
   X,
   ChevronLeft,
+  FileSpreadsheet,
+  FileText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +43,9 @@ import {
 } from "@/components/ui/dialog";
 import TicketChatDrawer from "@/components/shared/TicketChatDrawer";
 import TicketAssignees from "@/components/shared/TicketAssignees";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover as PopoverPrimitive } from "radix-ui";
+import { exportarTickets } from "@/lib/tickets/exportar";
 
 export default function TicketsPage() {
   const { can } = usePermissions();
@@ -381,7 +386,7 @@ export default function TicketsPage() {
     return true;
   });
 
-  const ticketsFiltrados = ticketsDelArea.filter((t) => {
+  const pasaFiltros = (t: (typeof tickets)[number]) => {
     if (filtroCreador && t.creador?.nombre !== filtroCreador) return false;
     if (
       filtroAsignado &&
@@ -409,11 +414,13 @@ export default function TicketsPage() {
       } else {
         if (t.estado !== estadoFiltro) return false;
       }
-    } else {
-      if (t.estado === "Cerrado" || t.estado === "Resuelto") return false;
     }
     return true;
-  });
+  };
+  const ticketsFiltrados = ticketsDelArea.filter(
+    (t) => pasaFiltros(t) &&
+      (estadoFiltro || (t.estado !== "Cerrado" && t.estado !== "Resuelto")),
+  );
   // ORDEN INTELIGENTE (3 NIVELES)
   const sortedTickets = [...ticketsFiltrados].sort((a, b) => {
     if (sortConfig) {
@@ -473,6 +480,23 @@ export default function TicketsPage() {
     (t) => t.estado === "Cerrado",
   ).length;
 
+  const descargarTickets = async (formato: "excel" | "pdf", masivo: boolean) => {
+    const origen = masivo ? tickets : ticketsDelArea;
+    const exportables = origen.filter(pasaFiltros);
+    const pestaña = tabActiva === "MiArea"
+      ? currentUser.departamento
+      : tabActiva === "Mios"
+        ? "Mis Tickets"
+        : tabActiva === "General" ? "Vista Global" : tabActiva;
+
+    try {
+      await exportarTickets(formato, exportables, masivo, pestaña);
+    } catch (error) {
+      console.error("Error al exportar tickets:", error);
+      alert("No se pudo descargar el informe de tickets.");
+    }
+  };
+
   return (
     <div className="p-4 md:p-8 flex flex-col gap-6 min-h-screen bg-gray-50/30 overflow-x-hidden">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -484,7 +508,38 @@ export default function TicketsPage() {
             Control de requerimientos y tickets operativos.
           </p>
         </div>
-        <div className="flex gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+          {([
+            { formato: "excel", Icono: FileSpreadsheet, nombre: "Excel", color: "text-emerald-700" },
+            { formato: "pdf", Icono: FileText, nombre: "PDF", color: "text-red-600" },
+          ] as const).map(({ formato, Icono, nombre, color }) => (
+            <Popover key={formato}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className={`h-10 w-10 ${color}`}
+                  disabled={loading}
+                  aria-label={`Descargar ${nombre}`}
+                  title={`Descargar ${nombre}`}
+                >
+                  <Icono size={18} />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-44 gap-1">
+                <PopoverPrimitive.Close asChild>
+                  <Button variant="ghost" className="justify-start" onClick={() => void descargarTickets(formato, true)}>
+                    Masivo
+                  </Button>
+                </PopoverPrimitive.Close>
+                <PopoverPrimitive.Close asChild>
+                  <Button variant="ghost" className="justify-start" onClick={() => void descargarTickets(formato, false)}>
+                    Pestaña actual
+                  </Button>
+                </PopoverPrimitive.Close>
+              </PopoverContent>
+            </Popover>
+          ))}
           {can("tickets:mantenimiento") && (
             <Button
               variant="outline"
