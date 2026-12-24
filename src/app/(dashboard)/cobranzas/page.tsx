@@ -5,6 +5,10 @@ import {
   usePermissions,
 } from "@/components/shared/PermissionsProvider";
 
+import {
+  errorDeAdjuntos,
+  formatosAdjuntos,
+} from "@/components/shared/TicketAttachments";
 import React, { useState, useEffect } from "react";
 import {
   ShieldAlert,
@@ -115,6 +119,8 @@ export default function RadarCobranzasPage() {
       reader.readAsDataURL(file);
       reader.onload = (event) => {
         const img = new Image();
+        // HEIC y otros que el navegador no abre se envían sin comprimir.
+        img.onerror = () => resolve(file);
         img.src = event.target?.result as string;
         img.onload = () => {
           const canvas = document.createElement("canvas");
@@ -175,6 +181,8 @@ export default function RadarCobranzasPage() {
         setArchivo(null);
         cargarRadar();
         alert("¡Ticket de Cobro asignado correctamente al vendedor!");
+      } else {
+        alert(await errorDeAdjuntos(res, archivo ? [archivo] : []));
       }
     } catch (e) {
       alert("Error al asignar cobro");
@@ -482,7 +490,7 @@ export default function RadarCobranzasPage() {
               <input
                 type="file"
                 id="fileCobro"
-                accept="image/*,.pdf,.doc,.docx"
+                accept={formatosAdjuntos()}
                 className="hidden"
                 onChange={handleFileChange}
               />

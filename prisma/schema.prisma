@@ -200,6 +200,9 @@ model Usuario {
   lecturasMensajes       LecturaMensajeTicket[]
   lecturasNotificaciones LecturaNotificacion[]
   suscripcionesPush      SuscripcionPush[]
+  preciosActualizados    PrecioProducto[]
+  promocionesCreadas     Promocion[]
+  obsequiosCreados       Obsequio[]
   @@map("usuarios")
 }
 
@@ -331,6 +334,7 @@ model Venta {
   tieneCedula       Boolean         @default(false) @map("tiene_cedula")
   tipoCliente       TipoCliente?    @relation(fields: [tipoClienteId], references: [id])
   numeroCedula      String?
+  cotizacion        Json? // Precios, promociones y obsequio con los que se registró en el Simulador
 
   @@map("ventas")
 }
@@ -358,6 +362,9 @@ model TipoGestion {
 
 model CatalogoSKU {
   canjesBilletes CanjeBillete[]
+  precio         PrecioProducto?
+  promociones    PromocionAlcance[]
+  obsequios      Obsequio[]
 
   id            Int     @id @default(autoincrement())
   codigo        String  @unique
@@ -413,6 +420,7 @@ model DetallePedido {
   cantidad                Int
   bordado                 String?       @db.Text
   observacion             String?       @db.Text
+  esObsequio              Boolean       @default(false) @map("es_obsequio")
   pedido                  Pedido        @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
   estadoOperacion         String        @default("Pendiente en revision") @map("estado_operacion")
   fechaEstimadaConfeccion DateTime?     @map("fecha_estimada_confeccion")
@@ -726,6 +734,9 @@ model CatalogoElectro {
   activo      Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  precio      PrecioProducto?
+  promociones PromocionAlcance[]
+  obsequios   Obsequio[]
 }
 
 model MarketingFragmentoCarga {
@@ -863,4 +874,117 @@ model CanjeBillete {
   billetes BilletePromocional[]
   @@index([usuarioCajeroId, fechaReclamo])
   @@map("billetes_canjes")
+}
+
+// Precio base de un producto. Cada fila pertenece a un SKU textil o a un equipo electro.
+// El precio a plazos no se guarda: se calcula con PlazoCredito (ver src/lib/precios.ts).
+model PrecioProducto {
+  id               Int              @id @default(autoincrement())
+  skuTextilId      Int?             @unique @map("sku_textil_id")
+  skuTextil        CatalogoSKU?     @relation(fields: [skuTextilId], references: [id], onDelete: Cascade)
+  electroId        Int?             @unique @map("electro_id")
+  electro          CatalogoElectro? @relation(fields: [electroId], references: [id], onDelete: Cascade)
+  precioCredito    Decimal?         @map("precio_credito") @db.Decimal(12, 2)
+  precioContado    Decimal?         @map("precio_contado") @db.Decimal(12, 2)
+  costo            Decimal?         @db.Decimal(12, 2)
+  actualizadoPorId String?          @map("actualizado_por_id")
+  actualizadoPor   Usuario?         @relation(fields: [actualizadoPorId], references: [id], onDelete: SetNull)
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  @@map("precios_productos")
+}
+
+// Recargo según los meses, sobre el precio que indica BasePlazoLinea. Porcentaje vacío = plazo no disponible en esa bodega.
+model PlazoCredito {
+  meses             Int      @id
+  porcentajeTextil  Decimal? @map("porcentaje_textil") @db.Decimal(6, 2)
+  porcentajeElectro Decimal? @map("porcentaje_electro") @db.Decimal(6, 2)
+  activo            Boolean  @default(true)
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@map("plazos_credito")
+}
+
+enum BasePlazo {
+  CREDITO
+  COSTO
+}
+
+// Precio sobre el que se aplica el porcentaje en cada bodega. Sin fila = CREDITO.
+model BasePlazoLinea {
+  linea     LineaProducto @id
+  base      BasePlazo
+  updatedAt DateTime      @updatedAt @map("updated_at")
+
+  @@map("bases_plazo")
+}
+
+enum LineaProducto {
+  TEXTIL
+  ELECTRO
+}
+
+enum TipoDescuento {
+  PORCENTAJE
+  MONTO
+}
+
+enum ModalidadPromocion {
+  AMBAS
+  CREDITO
+  CONTADO
+}
+
+// Descuento por temporada. Las reglas de cálculo están en src/lib/promociones.ts.
+model Promocion {
+  id            Int                @id @default(autoincrement())
+  nombre        String
+  tipoDescuento TipoDescuento      @map("tipo_descuento")
+  valor         Decimal            @db.Decimal(12, 2)
+  modalidad     ModalidadPromocion @default(AMBAS)
+  fechaInicio   DateTime           @map("fecha_inicio") @db.Date
+  fechaFin      DateTime           @map("fecha_fin") @db.Date
+  activo        Boolean            @default(true)
+  creadoPorId   String?            @map("creado_por_id")
+  creadoPor     Usuario?           @relation(fields: [creadoPorId], references: [id], onDelete: SetNull)
+  createdAt     DateTime           @default(now()) @map("created_at")
+  updatedAt     DateTime           @updatedAt @map("updated_at")
+  alcance       PromocionAlcance[]
+
+  @@map("promociones")
+}
+
+// A qué aplica: toda la línea, una categoría (tipo) o un producto puntual.
+model PromocionAlcance {
+  id          Int              @id @default(autoincrement())
+  promocionId Int              @map("promocion_id")
+  promocion   Promocion        @relation(fields: [promocionId], references: [id], onDelete: Cascade)
+  linea       LineaProducto
+  tipo        String?
+  skuTextilId Int?             @map("sku_textil_id")
+  skuTextil   CatalogoSKU?     @relation(fields: [skuTextilId], references: [id], onDelete: Cascade)
+  electroId   Int?             @map("electro_id")
+  electro     CatalogoElectro? @relation(fields: [electroId], references: [id], onDelete: Cascade)
+
+  @@index([promocionId])
+  @@map("promociones_alcance")
+}
+
+// Regalo según el valor de la compra. hasta vacío = sin límite.
+model Obsequio {
+  id          Int              @id @default(autoincrement())
+  desde       Decimal          @db.Decimal(12, 2)
+  hasta       Decimal?         @db.Decimal(12, 2)
+  skuTextilId Int?             @map("sku_textil_id")
+  skuTextil   CatalogoSKU?     @relation(fields: [skuTextilId], references: [id], onDelete: Cascade)
+  electroId   Int?             @map("electro_id")
+  electro     CatalogoElectro? @relation(fields: [electroId], references: [id], onDelete: Cascade)
+  cantidad    Int              @default(1)
+  activo      Boolean          @default(true)
+  creadoPorId String?          @map("creado_por_id")
+  creadoPor   Usuario?         @relation(fields: [creadoPorId], references: [id], onDelete: SetNull)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  @@map("obsequios")
 }

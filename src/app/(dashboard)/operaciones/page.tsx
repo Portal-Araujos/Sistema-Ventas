@@ -19,6 +19,7 @@ import {
   Edit2,
   PackageSearch,
   Calculator,
+  Truck,
   Box,
   ArrowUp,
   ArrowDown,
@@ -27,6 +28,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { esEstadoDeTaller, textoBordado } from "@/lib/prendas";
 import {
   Dialog,
   DialogContent,
@@ -336,7 +338,7 @@ function OperacionesPageContent() {
         const tieneObservacion =
           det.observacion && det.observacion.trim() !== "";
 
-        if (tieneObservacion) {
+        if (tieneObservacion && grupo.bodega !== "ELECTRO") {
           customCount += det.cantidad;
         }
 
@@ -399,7 +401,8 @@ function OperacionesPageContent() {
           modo: "asignacion_stock",
           institucionId: grupoStock.id,
           stockAsignado: stockInputs,
-          fechaEstimadaConfeccion: fechaStockProduccion || undefined,
+          fechaEstimadaConfeccion:
+            (!esStockElectro && fechaStockProduccion) || undefined,
         }),
       });
 
@@ -408,7 +411,9 @@ function OperacionesPageContent() {
 
       showToast(
         "exito",
-        "¡Balance de Stock aplicado a Producción y Despachos!",
+        esStockElectro
+          ? "¡Equipos con stock enviados a Despacho!"
+          : "¡Balance de Stock aplicado a Producción y Despachos!",
       );
       setModalStockOpen(false);
       await cargarDatos();
@@ -427,13 +432,58 @@ function OperacionesPageContent() {
     }
   };
 
+  const esStockElectro = grupoStock?.bodega === "ELECTRO";
+  // Los equipos electro no pasan por el taller
+  const esDetalleElectro = grupoDetalle?.bodega === "ELECTRO";
+  const estadosGestion = esDetalleElectro
+    ? estadosCatalogo.filter((e) => !esEstadoDeTaller(e.nombre))
+    : estadosCatalogo;
+
   const abrirModalGestion = (pIds: string[]) => {
     if (pIds.length === 0)
       return showToast("error", "Seleccione al menos una prenda.");
     setPrendasSeleccionadas(pIds);
     setFechaConfeccionSel("");
     setObservacionOpSel("");
+    if (!estadosGestion.some((e) => e.nombre === nuevoEstadoSel))
+      setNuevoEstadoSel(estadosGestion[0]?.nombre || "");
     setModalGestionOpen(true);
+  };
+
+  const handleEnviarDespacho = async (ped: any) => {
+    const equipos = ped.detalles.filter(
+      (d: any) =>
+        prendasSeleccionadas.includes(d.id) &&
+        d.estadoOperacion === "Pendiente en revision",
+    );
+    if (!equipos.length)
+      return showToast(
+        "error",
+        "Marca en la columna Sel. los equipos pendientes que tienes en bodega.",
+      );
+    setSaving(true);
+    try {
+      const res = await fetch("/api/operaciones", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          modo: "enviar_despacho",
+          prendaIds: equipos.map((d: any) => d.id),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error);
+      showToast(
+        "exito",
+        "Equipos enviados a Despacho. Ahora genera la guía en el menú Despacho.",
+      );
+      setPrendasSeleccionadas([]);
+      await cargarDatos();
+    } catch (e: any) {
+      showToast("error", e.message || "Error al enviar a Despacho.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleGuardarGestion = async () => {
@@ -821,6 +871,12 @@ function OperacionesPageContent() {
                     >
                       <td className="p-3.5 font-mono font-black text-blue-600">
                         {item.codigoPedido}
+                        <Badge
+                          variant="outline"
+                          className={`mt-1 block w-fit text-[9px] ${item.bodega === "ELECTRO" ? "bg-purple-50 text-purple-700 border-purple-200" : "bg-blue-50 text-blue-700 border-blue-200"}`}
+                        >
+                          {item.bodega}
+                        </Badge>
                       </td>
                       <td className="p-3.5 font-bold text-gray-900 truncate max-w-150px">
                         {item.institucionNombre}
@@ -922,7 +978,7 @@ function OperacionesPageContent() {
                 Producción
               </div>
               <Badge className="bg-primary text-white text-xs">
-                {grupoStock?.codigoPedido}
+                {grupoStock?.codigoPedido} · {grupoStock?.bodega}
               </Badge>
             </DialogTitle>
           </DialogHeader>
@@ -932,10 +988,9 @@ function OperacionesPageContent() {
                 Institución: {grupoStock?.institucionNombre}
               </h3>
               <p className="text-xs text-blue-700 mt-1">
-                Este panel agrupa prendas idénticas de todos los contratos
-                "Pendientes de Revisión". Ingresa lo que tengas en bodega física
-                y el sistema dividirá o desatascará los contratos
-                automáticamente.
+                {esStockElectro
+                  ? 'Este panel agrupa los equipos "Pendientes de Revisión". Ingresa los que tengas en bodega: pasarán directo a Despacho y los que falten seguirán pendientes.'
+                  : 'Este panel agrupa prendas idénticas de todos los contratos "Pendientes de Revisión". Ingresa lo que tengas en bodega física y el sistema dividirá o desatascará los contratos automáticamente.'}
               </p>
             </div>
 
@@ -953,23 +1008,25 @@ function OperacionesPageContent() {
                 </p>
               </div>
             )}
-            <div className="bg-purple-50 p-4 rounded-xl border border-purple-200 mb-2 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-              <div>
-                <Label className="text-xs font-black text-purple-900 uppercase">
-                  Fecha Est. Confección (Para Taller)
-                </Label>
-                <p className="text-[10px] text-purple-700 mt-0.5">
-                  Asigna el plazo de entrega a las prendas que se enviarán a
-                  Producción por falta de stock.
-                </p>
+            {!esStockElectro && (
+              <div className="bg-purple-50 p-4 rounded-xl border border-purple-200 mb-2 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                  <Label className="text-xs font-black text-purple-900 uppercase">
+                    Fecha Est. Confección (Para Taller)
+                  </Label>
+                  <p className="text-[10px] text-purple-700 mt-0.5">
+                    Asigna el plazo de entrega a las prendas que se enviarán a
+                    Producción por falta de stock.
+                  </p>
+                </div>
+                <Input
+                  type="date"
+                  className="h-10 text-xs font-bold bg-white border-purple-300 w-full md:w-48 focus:ring-purple-500"
+                  value={fechaStockProduccion}
+                  onChange={(e) => setFechaStockProduccion(e.target.value)}
+                />
               </div>
-              <Input
-                type="date"
-                className="h-10 text-xs font-bold bg-white border-purple-300 w-full md:w-48 focus:ring-purple-500"
-                value={fechaStockProduccion}
-                onChange={(e) => setFechaStockProduccion(e.target.value)}
-              />
-            </div>
+            )}
 
             {resumenStock.length > 0 ? (
               <div className="border border-gray-200 rounded-xl overflow-hidden shadow-sm">
@@ -999,7 +1056,9 @@ function OperacionesPageContent() {
                         onClick={() => handleSortStock("caracteristicas")}
                       >
                         <div className="flex items-center justify-center gap-1">
-                          Talla/Color/Genero
+                          {esStockElectro
+                            ? "Equipo / Garantía"
+                            : "Talla/Color/Genero"}
                           {getSortIconStock("caracteristicas")}
                         </div>
                       </th>
@@ -1009,7 +1068,7 @@ function OperacionesPageContent() {
                         onClick={() => handleSortStock("bordadoObservacion")}
                       >
                         <div className="flex items-center gap-1">
-                          Bordado/Obs
+                          {esStockElectro ? "Observación" : "Bordado/Obs"}
                           {getSortIconStock("bordadoObservacion")}
                         </div>
                       </th>
@@ -1039,7 +1098,7 @@ function OperacionesPageContent() {
                         onClick={() => handleSortStock("produccion")}
                       >
                         <div className="flex items-center justify-center gap-1">
-                          A Producción
+                          {esStockElectro ? "Sin Stock" : "A Producción"}
                           {getSortIconStock("produccion")}
                         </div>
                       </th>
@@ -1058,11 +1117,14 @@ function OperacionesPageContent() {
                             {row.prenda}
                           </td>
                           <td className="p-3 text-center text-gray-600">
-                            {row.talla} ({row.color}) ({row.genero})
+                            {esStockElectro
+                              ? `${row.color} (${row.genero})`
+                              : `${row.talla} (${row.color}) (${row.genero})`}
                           </td>
                           <td className="p-3 text-[10px]">
                             <div className="font-bold text-purple-700">
-                              {row.bordado || "Sin bordado"}
+                              {textoBordado(row.bordado) ||
+                                (esStockElectro ? "" : "Sin bordado")}
                             </div>
                             <div className="text-gray-500 italic mt-0.5">
                               {row.observacion || "Sin obs."}
@@ -1138,7 +1200,7 @@ function OperacionesPageContent() {
                 Control Operativo Manual - {grupoDetalle?.institucionNombre}
               </span>
               <Badge className="bg-primary text-white text-xs">
-                {grupoDetalle?.codigoPedido}
+                {grupoDetalle?.codigoPedido} · {grupoDetalle?.bodega}
               </Badge>
             </DialogTitle>
           </DialogHeader>
@@ -1296,17 +1358,27 @@ function OperacionesPageContent() {
                               <tr className="text-gray-500 border-b border-gray-200 font-bold uppercase text-[10px]">
                                 <th className="p-2 text-center w-8">Sel.</th>
                                 <th className="p-2">Código</th>
-                                <th className="p-2">Prenda</th>
-                                <th className="p-2">Color / Talla / Genero</th>
+                                <th className="p-2">
+                                  {esDetalleElectro ? "Familia" : "Prenda"}
+                                </th>
+                                <th className="p-2">
+                                  {esDetalleElectro
+                                    ? "Equipo / Garantía"
+                                    : "Color / Talla / Genero"}
+                                </th>
                                 <th className="p-2 text-center">Cant.</th>
-                                <th className="p-2">Bordado</th>
+                                {!esDetalleElectro && (
+                                  <th className="p-2">Bordado</th>
+                                )}
                                 <th className="p-2">Observación</th>
                                 <th className="p-2 text-center">
                                   Estado Operación
                                 </th>
-                                <th className="p-2 text-center">
-                                  Fecha Confección
-                                </th>
+                                {!esDetalleElectro && (
+                                  <th className="p-2 text-center">
+                                    Fecha Confección
+                                  </th>
+                                )}
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100">
@@ -1337,22 +1409,26 @@ function OperacionesPageContent() {
                                       {p.tipoRopa}
                                     </td>
                                     <td className="p-2 text-gray-600">
-                                      {p.color} ({p.talla}) ({p.genero})
+                                      {esDetalleElectro
+                                        ? `${p.color} (${p.genero})`
+                                        : `${p.color} (${p.talla}) (${p.genero})`}
                                     </td>
                                     <td className="p-2 text-center font-black">
                                       {p.cantidad}
                                     </td>
-                                    <td className="p-2 text-[11px]">
-                                      {p.bordado ? (
-                                        <span className="font-bold text-purple-700">
-                                          {p.bordado}
-                                        </span>
-                                      ) : (
-                                        <span className="text-gray-400 italic">
-                                          Sin bordado
-                                        </span>
-                                      )}
-                                    </td>
+                                    {!esDetalleElectro && (
+                                      <td className="p-2 text-[11px]">
+                                        {p.bordado ? (
+                                          <span className="font-bold text-purple-700">
+                                            {p.bordado}
+                                          </span>
+                                        ) : (
+                                          <span className="text-gray-400 italic">
+                                            Sin bordado
+                                          </span>
+                                        )}
+                                      </td>
+                                    )}
                                     <td className="p-2 text-[11px]">
                                       {p.observacion ||
                                       p.observacionOperaciones ? (
@@ -1374,14 +1450,33 @@ function OperacionesPageContent() {
                                         {p.estadoOperacion}
                                       </Badge>
                                     </td>
-                                    <td className="p-2 text-center font-semibold text-gray-700">
-                                      {p.fechaEstimadaConfeccionTexto}
-                                    </td>
+                                    {!esDetalleElectro && (
+                                      <td className="p-2 text-center font-semibold text-gray-700">
+                                        {p.fechaEstimadaConfeccionTexto}
+                                      </td>
+                                    )}
                                   </tr>
                                 ))}
                             </tbody>
                           </table>
-                          <div className="flex justify-end pt-2">
+                          <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+                            {esDetalleElectro && (
+                              <Allowed permission="operaciones:asignar_stock">
+                                <p className="mr-auto text-[11px] text-gray-500">
+                                  Marca los equipos que tienes en bodega y
+                                  envíalos a Despacho.
+                                </p>
+                                <Button
+                                  size="sm"
+                                  disabled={saving}
+                                  onClick={() => handleEnviarDespacho(ped)}
+                                  className="order-last bg-primary hover:bg-primary/90 text-white font-bold text-xs h-8"
+                                >
+                                  <Truck size={14} className="mr-1" /> Enviar a
+                                  Despacho
+                                </Button>
+                              </Allowed>
+                            )}
                             <Allowed permission="operaciones:editar">
                               <Button
                                 size="sm"
@@ -1447,7 +1542,7 @@ function OperacionesPageContent() {
                 value={nuevoEstadoSel}
                 onChange={(e) => setNuevoEstadoSel(e.target.value)}
               >
-                {estadosCatalogo.map((e) => (
+                {estadosGestion.map((e) => (
                   <option key={e.id} value={e.nombre}>
                     {e.nombre}
                   </option>

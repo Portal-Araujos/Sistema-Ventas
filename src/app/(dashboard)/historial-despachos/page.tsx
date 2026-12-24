@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { textoBordado } from "@/lib/prendas";
 import {
   Dialog,
   DialogContent,
@@ -138,7 +139,7 @@ export default function HistorialDespachosPage() {
             <td>${p.genero || "UNISEX"}</td>
             <td style="text-align:center;">${talla}</td>
             <td style="text-align:center; font-weight:bold; font-size:11px;">${p.cantidad}</td>
-            <td>${p.bordado || "-"}</td>
+            <td>${textoBordado(p.bordado) || "-"}</td>
             <td>${p.observacion || "-"}</td>
           </tr>
         `;
@@ -276,7 +277,7 @@ export default function HistorialDespachosPage() {
           p.genero || "UNISEX",
           talla,
           p.cantidad,
-          p.bordado || "-",
+          textoBordado(p.bordado) || "-",
           p.observacion || "-",
         ]);
       });
@@ -720,8 +721,8 @@ export default function HistorialDespachosPage() {
                                       <td className="p-2.5 text-[10px] text-gray-500">
                                         {p.observacion
                                           ? `Obs: ${p.observacion}`
-                                          : p.bordado
-                                            ? `Bordado: ${p.bordado}`
+                                          : textoBordado(p.bordado)
+                                            ? `Bordado: ${textoBordado(p.bordado)}`
                                             : "-"}
                                       </td>
                                       <td className="p-2.5 text-center font-black text-blue-700 pr-4 text-sm bg-blue-50/30">

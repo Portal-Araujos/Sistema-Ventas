@@ -3,6 +3,32 @@
 import { ClipboardEvent, useId } from "react";
 import { Paperclip, X } from "lucide-react";
 
+const FORMATOS =
+  "image/png,image/jpeg,image/gif,image/webp,application/pdf,audio/*";
+
+// En iPhone/iPad no se pide HEIC: así el teléfono convierte la foto a JPG solo.
+export function formatosAdjuntos() {
+  const esIOS =
+    typeof navigator !== "undefined" &&
+    (/iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+  return esIOS
+    ? FORMATOS
+    : `${FORMATOS},image/avif,image/bmp,image/tiff,image/heic,image/heif,.jfif,.heic,.heif,.avif,.bmp,.tif,.tiff,.pdf`;
+}
+
+/** Explica por qué el servidor rechazó un envío con adjuntos. */
+export async function errorDeAdjuntos(res: Response, archivos: File[]) {
+  if (res.status === 413) {
+    const mb = archivos.reduce((n, f) => n + f.size, 0) / 1024 / 1024;
+    return `El servidor no recibió los archivos por su peso (${mb.toFixed(1)} MB). No es por el formato: avisa al administrador para que amplíe el límite de subida.`;
+  }
+  const data = await res.json().catch(() => null);
+  return typeof data?.error === "string"
+    ? data.error
+    : `No se pudo enviar (error ${res.status}). Intenta nuevamente.`;
+}
+
 export function agregarArchivosTicket(actuales: File[], nuevos: File[]) {
   const archivos = [...actuales, ...nuevos];
   if (archivos.length > 10)
@@ -84,7 +110,7 @@ export default function TicketAttachments({
         type="file"
         multiple
         disabled={disabled}
-        accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,audio/*"
+        accept={formatosAdjuntos()}
         className="block w-full text-xs"
         onChange={(e) => {
           agregar(Array.from(e.target.files || []));

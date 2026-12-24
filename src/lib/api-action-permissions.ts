@@ -16,6 +16,10 @@ export async function apiActionPermissions(
       "/api/operaciones": ["operaciones:ver"],
       "/api/produccion": ["produccion:ver"],
       "/api/empaque": ["empaque:ver"],
+      "/api/comercial/precios": ["precios:ver"],
+      "/api/comercial/promociones": ["promociones:ver"],
+      "/api/comercial/obsequios": ["obsequios:ver"],
+      "/api/comercial/simulador": ["simulador:ver"],
       "/api/guias": ["historial-despachos:ver", "empaque:ver"],
       "/api/tickets": ["tickets:ver"],
       "/api/marketing/cartera": ["marketing:administrar"],
@@ -69,6 +73,19 @@ export async function apiActionPermissions(
           ? "skus:editar"
           : "skus:activar",
     ];
+  if (path === "/api/comercial/precios")
+    return ["precios:editar", "precios:eliminar"];
+  if (path === "/api/comercial/plazos") return ["precios:plazos"];
+  if (path === "/api/comercial/simulador") return ["simulador:registrar"];
+  if (
+    path === "/api/comercial/promociones" ||
+    path === "/api/comercial/obsequios"
+  ) {
+    const modulo = path.split("/").pop();
+    const accion =
+      method === "POST" ? "crear" : method === "DELETE" ? "eliminar" : "editar";
+    return [`${modulo}:${accion}`];
+  }
   if (path === "/api/pedidos/cambios")
     return ["produccion:cambiar_prenda", "pedidos:cambiar_produccion"];
   if (path === "/api/pedidos")
@@ -87,7 +104,7 @@ export async function apiActionPermissions(
     ];
   if (path === "/api/operaciones")
     return [
-      body.modo === "asignacion_stock"
+      ["asignacion_stock", "enviar_despacho"].includes(String(body.modo))
         ? "operaciones:asignar_stock"
         : body.modo === "cambiar_fecha_requerida"
           ? "operaciones:cambiar_fecha"

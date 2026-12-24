@@ -37,6 +37,7 @@ export async function GET(request: Request) {
       ],
       visitas: ["visitas:ver"],
       pedidos: ["pedidos:ver", "pedidos:crear", "pedidos:editar"],
+      simulador: ["simulador:registrar"],
       operaciones: ["operaciones:ver"],
       produccion: ["produccion:ver"],
       empaque: ["empaque:ver"],
@@ -97,11 +98,13 @@ export async function GET(request: Request) {
       where.vendedorId = filtroVendedor;
     }
     if (esVendedor) {
-      if (search.length >= 2) {
-      } else {
+      // Para vender en una escuela nueva sí puede buscarla en los formularios;
+      // la lista de Instituciones muestra solo las suyas.
+      if (!selectorPermitido || search.length < 2) {
         where.OR = [
           { vendedorId: session.id },
           { visitas: { some: { usuarioId: session.id } } },
+          { creadoPor: session.id, vendedorId: null },
         ];
       }
     }
@@ -534,7 +537,8 @@ export async function POST(request: Request) {
     } = body;
     if (
       vendedorId &&
-      !hasPermission(session, "instituciones:gestionar_asignaciones")
+      (!hasPermission(session, "instituciones:gestionar_asignaciones") ||
+        (userRol === "vendedor" && vendedorId !== userId))
     ) {
       return forbiddenResponse();
     }
@@ -637,6 +641,17 @@ export async function PUT(request: Request) {
         { error: "ID de institución requerido" },
         { status: 400 },
       );
+    if (
+      session.rol === "vendedor" &&
+      ((vendedorId && vendedorId !== session.id) ||
+        (await prisma.institution.count({
+          where: {
+            id: institucionId,
+            vendedorId: { not: null, notIn: [session.id, ""] },
+          },
+        })))
+    )
+      return forbiddenResponse();
     const vendedorValido = vendedorId
       ? await prisma.usuario.findFirst({
           where: {

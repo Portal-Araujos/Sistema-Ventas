@@ -7,6 +7,7 @@ import {
   unauthorizedResponse,
   forbiddenResponse,
 } from "@/lib/api-auth";
+import { esVendedor } from "@/lib/solo-propios";
 
 export async function POST(request: Request) {
   const session = await getApiSession();
@@ -21,6 +22,16 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
+    if (
+      esVendedor(session) &&
+      (await prisma.venta.count({
+        where: {
+          id: { in: validaciones.map((v: { id: string }) => v.id) },
+          vendedorId: { not: session.id },
+        },
+      }))
+    )
+      return forbiddenResponse();
     await prisma.$transaction(async (tx) => {
       for (const v of validaciones) {
         await tx.venta.update({

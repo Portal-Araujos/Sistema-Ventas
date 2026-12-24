@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { ApiSession, hasPermission, isAdministrator } from "@/lib/api-auth";
+import { esVendedor } from "@/lib/solo-propios";
 
 export class CambioError extends Error {
   constructor(
@@ -85,6 +86,8 @@ export async function validarAccesoPedido(
     include: { institucion: true },
   });
   if (!pedido) throw new CambioError("Pedido no encontrado", 404);
+  if (esVendedor(session) && pedido.usuarioId !== session.id)
+    throw new CambioError("No tienes acceso a este pedido", 403);
   if (
     !isAdministrator(session) &&
     !session.permisos.includes("operaciones:ver") &&

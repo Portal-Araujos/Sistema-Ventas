@@ -6,6 +6,7 @@ import {
 } from "@/components/shared/PermissionsProvider";
 import { ArrowLeft } from "lucide-react";
 import TicketAttachments, {
+  errorDeAdjuntos,
   pegarArchivosTicket,
 } from "@/components/shared/TicketAttachments";
 import React, { useState, useEffect, useRef } from "react";
@@ -191,9 +192,7 @@ export default function TicketChatDrawer({
         setArchivoAdjunto([]);
         await cargarTicket();
       } else {
-        alert(
-          "Error del servidor. Revisa si el formato de archivo está permitido.",
-        );
+        alert(await errorDeAdjuntos(res, archivoAdjunto));
       }
     } catch (error) {
       alert("Error al enviar mensaje.");
@@ -363,9 +362,11 @@ export default function TicketChatDrawer({
               }
 
               const isMe = msg.remitenteId === currentUserId;
+              // El navegador no puede mostrar HEIC ni TIFF: van como descarga.
               const isImage =
                 msg.adjuntoTipo === "imagen" ||
-                msg.adjuntoTipo?.includes("image");
+                (msg.adjuntoTipo?.includes("image") &&
+                  !/heic|tiff/.test(msg.adjuntoTipo));
 
               return (
                 <div

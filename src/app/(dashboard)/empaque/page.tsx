@@ -30,6 +30,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { textoBordado } from "@/lib/prendas";
 import {
   Dialog,
   DialogContent,
@@ -296,12 +297,18 @@ function EmpaquePageContent() {
           prendasIds: prendasParaGuia.map((p) => p.id),
         }),
       });
-      if (!res.ok) throw new Error();
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        throw new Error(json.error || "Error al despachar.");
+      }
       showToast("exito", "¡Guía generada y prendas despachadas!");
       setModalGuiaOpen(false);
       cargarDatos();
     } catch (e) {
-      showToast("error", "Error al despachar.");
+      showToast(
+        "error",
+        e instanceof Error ? e.message : "Error al despachar.",
+      );
     } finally {
       setSaving(false);
     }
@@ -353,7 +360,7 @@ function EmpaquePageContent() {
           <td>${p.genero || "UNISEX"}</td>
           <td style="text-align:center;">${talla}</td>
           <td class="celda-cant" style="text-align:center; font-weight:bold;">${p.cantidad}</td>
-          <td>${p.bordado || "-"}</td>
+          <td>${textoBordado(p.bordado) || "-"}</td>
           <td>${p.observacion || "-"}</td>
           <td style="font-weight:bold; color:#d97706;">${p.guiaDespachoId ? "DESPACHADO" : p.estadoOperacion}</td>
           <td>${p.guiaDespachoId ? "Guía Registrada" : "-"}</td>
@@ -515,7 +522,7 @@ function EmpaquePageContent() {
         genero,
         talla,
         p.cantidad,
-        p.bordado || "-",
+        textoBordado(p.bordado) || "-",
         p.observacion || "-",
         p.guiaDespachoId ? "DESPACHADO" : p.estadoOperacion,
         p.guiaDespachoId ? "Guía Registrada" : "-",
@@ -889,6 +896,12 @@ function EmpaquePageContent() {
                     >
                       <td className="p-3.5 font-mono font-black text-purple-700">
                         {item.codigoOP}
+                        <Badge
+                          variant="outline"
+                          className={`mt-1 block w-fit text-[9px] ${item.bodega === "ELECTRO" ? "bg-purple-50 text-purple-700 border-purple-200" : "bg-blue-50 text-blue-700 border-blue-200"}`}
+                        >
+                          {item.bodega}
+                        </Badge>
                       </td>
                       <td className="p-3.5 font-bold text-gray-900 truncate max-w-100">
                         {item.institucionNombre}
@@ -1026,7 +1039,7 @@ function EmpaquePageContent() {
                 Auditoría de Despachos: {grupoDetalle?.institucionNombre}
               </span>
               <Badge className="bg-purple-600 text-white">
-                {grupoDetalle?.codigoOP}
+                {grupoDetalle?.codigoOP} · {grupoDetalle?.bodega}
               </Badge>
             </DialogTitle>
           </DialogHeader>
@@ -1359,7 +1372,10 @@ function EmpaquePageContent() {
                         </td>
                         <td className="p-3 text-[10px]">
                           <div className="font-bold text-purple-700">
-                            {p.bordado || "Sin bordado"}
+                            {textoBordado(p.bordado) ||
+                              (grupoDetalle?.bodega === "ELECTRO"
+                                ? ""
+                                : "Sin bordado")}
                           </div>
                           <div className="text-gray-500 italic mt-0.5">
                             {p.observacion ||

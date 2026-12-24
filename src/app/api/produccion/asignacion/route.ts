@@ -6,6 +6,7 @@ import {
   unauthorizedResponse,
   forbiddenResponse,
 } from "@/lib/api-auth";
+import { tocaPedidosAjenos } from "@/lib/solo-propios";
 
 // The order's existing assignee may be its default warehouse contact. Workshop
 // ownership comes from the garment assignees. Lock the order before claiming
@@ -26,6 +27,8 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+  if (await tocaPedidosAjenos(session, { pedidos: pedidoIds }))
+    return forbiddenResponse();
   try {
     const pedidos = await prisma.$transaction(async (tx) => {
       const ids = [...new Set<string>(pedidoIds)].sort();

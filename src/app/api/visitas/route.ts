@@ -165,7 +165,18 @@ export async function POST(request: Request) {
       Array.isArray(institucionIds) &&
       institucionIds.length > 0
     ) {
-      const targetVendedorId = vendedorId || userId;
+      const targetVendedorId =
+        userRol === "vendedor" ? userId : vendedorId || userId;
+      if (
+        userRol === "vendedor" &&
+        (await prisma.institution.count({
+          where: {
+            id: { in: institucionIds },
+            vendedorId: { not: null, notIn: [userId, ""] },
+          },
+        }))
+      )
+        return forbiddenResponse();
       const hoyMasivo = new Date();
       const horaDefectoMasivo =
         horaProgramada || hoyMasivo.toTimeString().slice(0, 5);
@@ -410,6 +421,14 @@ export async function POST(request: Request) {
                         cantidad: parseInt(p.cantidad) || 1,
                         bordado: p.bordado || null,
                         observacion: p.observacion || null,
+                        ...(p.entregadoHoy
+                          ? {
+                              estadoOperacion: "Entregado",
+                              recibidoPorVendedor: true,
+                              fechaRecepcion: new Date(),
+                              usuarioReceptorId: userId,
+                            }
+                          : {}),
                       })),
                     },
                   },

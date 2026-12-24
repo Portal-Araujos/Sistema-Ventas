@@ -6,6 +6,7 @@ import {
   hasPermission,
   unauthorizedResponse,
 } from "@/lib/api-auth";
+import { billetesVisibles, esVendedor } from "@/lib/solo-propios";
 
 const ACCIONES = {
   DEVOLUCION: {
@@ -50,7 +51,9 @@ export async function GET(request: Request) {
     !hasPermission(session, "billetes:ver")
   )
     return forbiddenResponse();
-  const vendedorId = new URL(request.url).searchParams.get("vendedorId");
+  const vendedorId = esVendedor(session)
+    ? session.id
+    : new URL(request.url).searchParams.get("vendedorId");
   if (!vendedorId)
     return NextResponse.json(
       { error: "Seleccione un vendedor" },
@@ -96,6 +99,13 @@ export async function POST(request: Request) {
       { error: "Datos invalidos o motivo requerido" },
       { status: 400 },
     );
+  if (
+    esVendedor(session) &&
+    (await prisma.billetePromocional.count({
+      where: { codigo: { in: codigos }, ...billetesVisibles(session) },
+    })) !== codigos.length
+  )
+    return forbiddenResponse();
   try {
     const cantidad = await prisma.$transaction(async (tx) => {
       const billetes = await tx.billetePromocional.findMany({

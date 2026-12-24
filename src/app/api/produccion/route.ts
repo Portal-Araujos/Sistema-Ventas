@@ -8,6 +8,8 @@ import {
   unauthorizedResponse,
   forbiddenResponse,
 } from "@/lib/api-auth";
+import { idGrupo, leerIdGrupo } from "@/lib/bodegas";
+import { pedidosVisibles, tocaPedidosAjenos } from "@/lib/solo-propios";
 
 async function avisarIngresoEmpaque(ids: string[]) {
   if (!ids.length) return;
@@ -75,7 +77,7 @@ export async function GET(request: Request) {
     const whereBase: any = {
       guiaDespachoId: null,
       estadoOperacion: { contains: "producci", mode: "insensitive" },
-      pedido: { estado: { not: "Borrador" } },
+      pedido: { estado: { not: "Borrador" }, ...pedidosVisibles(session) },
     };
     if (fechaInicio || fechaFin) {
       const startStr = fechaInicio
@@ -149,10 +151,7 @@ export async function GET(request: Request) {
     prendasEnTaller.forEach((det: any) => {
       const ped = det.pedido;
       const instId = ped.institucionId;
-      const fr = ped.fechaRequerida
-        ? new Date(ped.fechaRequerida).toISOString().split("T")[0]
-        : "sin-fecha";
-      const grupoKey = `${instId}_${fr}`;
+      const grupoKey = idGrupo(ped, "TEXTIL");
       const estTaller = det.estadoProduccion || "Planificacion";
       const fUpdatedAt = new Date(det.updatedAt);
       const fConfeccion = det.fechaEstimadaConfeccion
@@ -254,22 +253,38 @@ export async function PUT(request: Request) {
     const body = await request.json();
     const { modo, id, institucionId, prendaIds, estado, operarioAsignadoId } =
       body;
+    if (
+      await tocaPedidosAjenos(session, {
+        prendas: [id, prendaIds],
+        grupo: leerIdGrupo(institucionId),
+      })
+    )
+      return NextResponse.json(
+        { error: "Este pedido es de otro vendedor." },
+        { status: 403 },
+      );
     if (modo === "masivo_empaque") {
-      const realInstId = institucionId.split("_")[0];
-      const frStr = institucionId.includes("_")
-        ? institucionId.split("_")[1]
-        : null;
+      const grupo = leerIdGrupo(institucionId);
+      if (!grupo)
+        return NextResponse.json(
+          { error: "Actualiza la página y vuelve a intentar." },
+          { status: 400 },
+        );
+      const frStr = grupo.fecha;
       const whereClause: any = {
         guiaDespachoId: null,
-        pedido: { institucionId: realInstId },
+        pedido: {
+          institucionId: grupo.institucionId,
+          usuarioId: grupo.usuarioId,
+        },
         estadoOperacion: { contains: "producci", mode: "insensitive" },
       };
 
-      if (frStr && frStr !== "sin-fecha") {
+      if (frStr !== "sin-fecha") {
         const startOfDay = new Date(`${frStr}T00:00:00.000Z`);
         const endOfDay = new Date(`${frStr}T23:59:59.999Z`);
         whereClause.pedido.fechaRequerida = { gte: startOfDay, lte: endOfDay };
-      } else if (frStr === "sin-fecha") {
+      } else {
         whereClause.pedido.fechaRequerida = null;
       }
       const prendasEscuela = await prisma.detallePedido.findMany({

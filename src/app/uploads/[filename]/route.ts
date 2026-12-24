@@ -59,7 +59,8 @@ export async function GET(
     session.permisos.includes("ver_todos_tickets") ||
     message.ticket.creadorId === session.id ||
     message.ticket.asignados.some((assignee) => assignee.id === session.id) ||
-    (user?.esJefe === true &&
+    (session.rol !== "vendedor" &&
+      user?.esJefe === true &&
       user.departamento?.nombre === message.ticket.tipo);
   if (!canRead) {
     return NextResponse.json({ error: "No tienes permisos" }, { status: 403 });
@@ -114,7 +115,11 @@ export async function GET(
     headers: {
       "Content-Type": detectedType.mimeType,
       "Content-Disposition":
-        detectedType.mimeType === "application/pdf" ? "attachment" : "inline",
+        ["application/pdf", "image/heic", "image/tiff"].includes(
+          detectedType.mimeType,
+        )
+          ? "attachment"
+          : "inline",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
       "Cache-Control": "private, no-store",

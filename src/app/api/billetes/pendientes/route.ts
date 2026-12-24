@@ -10,13 +10,19 @@ import {
 export async function GET() {
   const session = await getApiSession();
   if (!session) return unauthorizedResponse();
-  const puedeVerTodos = [
-    "billetes:ver",
-    "billetes:revisar",
-    "ventas:validar",
-    "ventas:validar_masivo",
-  ].some((p) => hasPermission(session, p));
-  if (!puedeVerTodos && !hasPermission(session, "ventas:crear"))
+  const puedeVerTodos =
+    session.rol !== "vendedor" &&
+    [
+      "billetes:ver",
+      "billetes:revisar",
+      "ventas:validar",
+      "ventas:validar_masivo",
+    ].some((p) => hasPermission(session, p));
+  if (
+    !puedeVerTodos &&
+    session.rol !== "vendedor" &&
+    !hasPermission(session, "ventas:crear")
+  )
     return forbiddenResponse();
   const billetes = await prisma.billetePromocional.findMany({
     where: {

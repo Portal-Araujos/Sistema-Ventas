@@ -60,6 +60,14 @@ export async function GET(request: Request) {
           where: {
             tipo: "Cobranza",
             estado: { notIn: ["Cerrado", "Resuelto"] },
+            ...(session.rol === "vendedor"
+              ? {
+                  OR: [
+                    { creadorId: session.id },
+                    { asignados: { some: { id: session.id } } },
+                  ],
+                }
+              : {}),
           },
         },
       },

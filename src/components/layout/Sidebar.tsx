@@ -34,6 +34,10 @@ import {
   Bell,
   Megaphone,
   History,
+  Tags,
+  BadgePercent,
+  Calculator,
+  Gift,
 } from "lucide-react";
 
 const menuStructure = [
@@ -90,6 +94,37 @@ const menuStructure = [
         label: "Cobranzas",
         href: "/cobranzas",
         permiso: "cobranzas:ver",
+      },
+    ],
+  },
+  {
+    label: "CONFIGURACIÓN COMERCIAL",
+    icon: Tags,
+    isGroup: true,
+    items: [
+      {
+        icon: DollarSign,
+        label: "Precios y costos",
+        href: "/comercial/precios",
+        permiso: "precios:ver",
+      },
+      {
+        icon: BadgePercent,
+        label: "Promociones",
+        href: "/comercial/promociones",
+        permiso: "promociones:ver",
+      },
+      {
+        icon: Gift,
+        label: "Obsequios autorizados",
+        href: "/comercial/obsequios",
+        permiso: "obsequios:ver",
+      },
+      {
+        icon: Calculator,
+        label: "Simulador de ventas",
+        href: "/comercial/simulador",
+        permiso: "simulador:ver",
       },
     ],
   },
@@ -204,6 +239,7 @@ export function Sidebar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     "DIRECCIÓN COMERCIAL": true,
+    "CONFIGURACIÓN COMERCIAL": false,
     MARKETING: false,
     OPERACIONES: false,
     CONFIGURACIONES: false,
@@ -740,7 +776,7 @@ export function Sidebar() {
                   className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all ${isCollapsed ? "justify-center" : ""} ${hasActiveChild && !isOpen ? "bg-primary/5 text-primary" : "text-muted-foreground hover:bg-muted"}`}
                   title={isCollapsed ? group.label : undefined}
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="text-left flex items-center gap-3">
                     <group.icon
                       size={20}
                       className={`shrink-0 ${hasActiveChild ? "text-primary" : "text-gray-400"}`}

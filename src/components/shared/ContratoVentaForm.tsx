@@ -1132,6 +1132,11 @@ export default function ContratoVentaForm({
                             className={`font-bold leading-tight uppercase ${isElectro ? "text-purple-900" : "text-blue-900"}`}
                           >
                             {p.tipoRopa} - {p.color}
+                            {p.esObsequio && (
+                              <span className="ml-1.5 font-black text-emerald-700">
+                                OBSEQUIO
+                              </span>
+                            )}
                           </div>
                           <div className="text-gray-500 uppercase">
                             {isElectro

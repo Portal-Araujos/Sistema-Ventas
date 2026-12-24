@@ -5,6 +5,7 @@ import {
   Allowed,
 } from "@/components/shared/PermissionsProvider";
 import TicketAttachments, {
+  errorDeAdjuntos,
   pegarArchivosTicket,
 } from "@/components/shared/TicketAttachments";
 
@@ -318,7 +319,7 @@ export default function TicketsPage() {
         setArchivoNuevoTicket([]); // Limpiamos el archivo
         await cargarDatos();
       } else {
-        alert("Error al crear el ticket (Posible archivo no permitido).");
+        alert(await errorDeAdjuntos(res, archivoNuevoTicket));
       }
     } catch (e) {
       alert("Error de conexión");

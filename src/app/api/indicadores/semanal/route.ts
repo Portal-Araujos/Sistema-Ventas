@@ -137,6 +137,11 @@ export async function POST(request: Request) {
     if (!fechaLunes || !Array.isArray(metas)) {
       return NextResponse.json({ error: "Datos incompletos" }, { status: 400 });
     }
+    if (
+      session.rol === "vendedor" &&
+      metas.some((m: any) => m.vendedorId !== session.id)
+    )
+      return NextResponse.json({ error: "Acceso denegado" }, { status: 403 });
     const transacciones = metas.map((m: any) =>
       prisma.metaVendedor.upsert({
         where: {

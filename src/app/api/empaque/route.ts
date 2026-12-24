@@ -4,6 +4,25 @@ import prisma from "@/lib/prisma";
 import { enviarPushNotificaciones } from "@/lib/push";
 import { jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import {
+  BODEGAS,
+  bodegaDe,
+  bodegaDelUsuario,
+  entregadoEnVenta,
+  filtroBodega,
+  idGrupo,
+  mismoGrupo,
+} from "@/lib/bodegas";
+import { pedidosVisibles, tocaPedidosAjenos } from "@/lib/solo-propios";
+
+const ESTADOS_EN_DESPACHO = [
+  "en empaque",
+  "En empaque",
+  "Listos para el despacho",
+  "Despacho",
+];
+
+class DespachoError extends Error {}
 
 export async function GET(request: Request) {
   try {
@@ -20,18 +39,15 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const fechaInicio = searchParams.get("fechaInicio");
     const fechaFin = searchParams.get("fechaFin");
+    const bodegaPropia = await bodegaDelUsuario(String(payload.id));
+    const soloMiBodega = bodegaPropia ? filtroBodega(bodegaPropia) : {};
     const whereCondition: any = {
+      ...pedidosVisibles(currentUser),
       estado: { not: "Borrador" },
       detalles: {
         some: {
-          estadoOperacion: {
-            in: [
-              "en empaque",
-              "En empaque",
-              "Listos para el despacho",
-              "Despacho",
-            ],
-          },
+          ...soloMiBodega,
+          estadoOperacion: { in: ESTADOS_EN_DESPACHO },
         },
       },
     };
@@ -47,39 +63,49 @@ export async function GET(request: Request) {
         include: {
           institucion: { select: { id: true, nombre: true } },
           usuario: { select: { id: true, nombre: true } },
-          detalles: true,
+          detalles: { where: soloMiBodega },
         },
         orderBy: { updatedAt: "desc" },
       }),
       prisma.pedido.findMany({
         where: { estado: { not: "Borrador" } },
-        select: { id: true, institucionId: true, fechaRequerida: true },
+        select: {
+          id: true,
+          institucionId: true,
+          usuarioId: true,
+          fechaRequerida: true,
+        },
         orderBy: { createdAt: "asc" },
       }),
     ]);
     const mapaGrupos = new Map();
-    for (const ped of pedidos) {
+    // Cada bodega despacha por separado y lo entregado en la venta ya no se despacha.
+    const pedidosPorBodega = pedidos.flatMap((ped) =>
+      BODEGAS.map((bodega) => ({
+        ...ped,
+        bodega,
+        detalles: ped.detalles.filter(
+          (d) => bodegaDe(d) === bodega && !entregadoEnVenta(d),
+        ),
+      })).filter((p) =>
+        p.detalles.some((d) => ESTADOS_EN_DESPACHO.includes(d.estadoOperacion)),
+      ),
+    );
+    for (const ped of pedidosPorBodega) {
       const instId = ped.institucionId;
-      const fr = ped.fechaRequerida
-        ? new Date(ped.fechaRequerida).toISOString().split("T")[0]
-        : "sin-fecha";
-      const grupoKey = `${instId}_${fr}`;
+      const grupoKey = idGrupo(ped, ped.bodega);
       let contratoExtraido = ped.numContrato
         ? String(ped.numContrato).trim()
         : "S/N";
 
       if (!mapaGrupos.has(grupoKey)) {
-        // 🔥 MAGIA: Buscamos el ID del contrato más viejo globalmente
-        const pedidoBase = pedidosMaestros.find((pm: any) => {
-          const frPm = pm.fechaRequerida
-            ? new Date(pm.fechaRequerida).toISOString().split("T")[0]
-            : "sin-fecha";
-          return pm.institucionId === instId && frPm === fr;
-        });
+        // 🔥 MAGIA: Buscamos el ID del contrato más viejo del mismo vendedor
+        const pedidoBase = pedidosMaestros.find((pm) => mismoGrupo(pm, ped));
         const idMaestro = pedidoBase ? pedidoBase.id : ped.id;
 
         mapaGrupos.set(grupoKey, {
           id: grupoKey,
+          bodega: ped.bodega,
           institucionId: instId,
           codigoOP: `PED-${idMaestro.slice(0, 6).toUpperCase()}`, // 🔥 CÓDIGO ÚNICO E INMUTABLE
           institucionNombre: ped.institucion?.nombre || "Sin Escuela",
@@ -187,12 +213,18 @@ export async function PUT(request: Request) {
     const cookieStore = await cookies();
     const token = cookieStore.get("session_token")?.value;
     let responsableDefecto = "Bodega";
+    let usuarioId = "";
+    let usuarioRol = "";
+    let bodegaPropia: Awaited<ReturnType<typeof bodegaDelUsuario>> = null;
     if (token) {
       try {
         const { payload } = await jwtVerify(token, getJwtSecret());
         responsableDefecto = (payload.nombre as string) || "Bodega";
+        usuarioId = String(payload.id);
+        usuarioRol = String(payload.rol);
       } catch (e) {}
     }
+    if (usuarioId) bodegaPropia = await bodegaDelUsuario(usuarioId);
     const body = await request.json();
     const {
       modo,
@@ -203,43 +235,101 @@ export async function PUT(request: Request) {
       codigoGuia,
       prendasIds,
     } = body;
+    if (
+      await tocaPedidosAjenos(
+        { id: usuarioId, rol: usuarioRol },
+        {
+          pedidos: [pedidoId],
+          prendas: [
+            prendasIds,
+            Array.isArray(detallesUpdates)
+              ? detallesUpdates.map((d: any) => d?.id)
+              : [],
+          ],
+        },
+      )
+    )
+      return NextResponse.json(
+        { error: "Este pedido es de otro vendedor." },
+        { status: 403 },
+      );
     if (modo === "generar_guia") {
-      const nuevaGuia = await prisma.guiaDespacho.create({
-        data: {
-          codigoGuia: codigoGuia,
-          institucionId: institucionId,
-          responsable: responsableDefecto,
-        },
-      });
-      await prisma.detallePedido.updateMany({
-        where: { id: { in: prendasIds } },
-        data: {
-          estadoOperacion: "Despacho",
-          estadoEmpaque: "Despachado",
-          estadoProduccion: "Terminado",
-          guiaDespachoId: nuevaGuia.id,
-        },
-      });
-      const pedidosInvolucrados = await prisma.detallePedido.findMany({
-        where: { id: { in: prendasIds } },
-        select: { pedidoId: true },
-        distinct: ["pedidoId"],
-      });
-      for (const ped of pedidosInvolucrados) {
-        const p = await prisma.pedido.findUnique({
-          where: { id: ped.pedidoId },
-          include: { detalles: true },
-        });
-        const tot = p?.detalles.length || 0;
-        const desp =
-          p?.detalles.filter((d) => d.guiaDespachoId !== null).length || 0;
-        if (tot === desp && tot > 0) {
-          await prisma.pedido.update({
-            where: { id: ped.pedidoId },
-            data: { estado: "Despachado", fechaFinEmpaque: new Date() },
+      if (
+        !Array.isArray(prendasIds) ||
+        !prendasIds.length ||
+        !String(codigoGuia ?? "").trim()
+      )
+        throw new DespachoError("Indica la guía y las prendas a despachar.");
+      const ids: string[] = [...new Set<string>(prendasIds)];
+      const nuevaGuia = await prisma.$transaction(
+        async (tx) => {
+          const prendas = await tx.detallePedido.findMany({
+            where: { id: { in: ids } },
+            select: {
+              bordado: true,
+              pedidoId: true,
+              estadoOperacion: true,
+              guiaDespachoId: true,
+              pedido: { select: { institucionId: true, usuarioId: true } },
+            },
           });
-        }
-      }
+          if (
+            prendas.length !== ids.length ||
+            prendas.some(
+              (p) =>
+                p.guiaDespachoId ||
+                entregadoEnVenta(p) ||
+                p.pedido.institucionId !== institucionId,
+            )
+          )
+            throw new DespachoError(
+              "Algunas prendas ya fueron despachadas o entregadas. Actualiza la página.",
+            );
+          const bodegas = new Set(prendas.map(bodegaDe));
+          if (bodegas.size > 1)
+            throw new DespachoError(
+              "Una guía no puede mezclar productos de Textil y Electro.",
+            );
+          if (new Set(prendas.map((p) => p.pedido.usuarioId)).size > 1)
+            throw new DespachoError(
+              "Una guía no puede mezclar pedidos de distintos vendedores.",
+            );
+          if (bodegaPropia && !bodegas.has(bodegaPropia))
+            throw new DespachoError("Estos productos son de la otra bodega.");
+          const guia = await tx.guiaDespacho.create({
+            data: { codigoGuia, institucionId, responsable: responsableDefecto },
+          });
+          const despachadas = await tx.detallePedido.updateMany({
+            where: { id: { in: ids }, guiaDespachoId: null },
+            data: {
+              estadoOperacion: "Despacho",
+              estadoEmpaque: "Despachado",
+              estadoProduccion: "Terminado",
+              guiaDespachoId: guia.id,
+            },
+          });
+          if (despachadas.count !== ids.length)
+            throw new DespachoError(
+              "Otra persona acaba de despachar estas prendas. Actualiza la página.",
+            );
+          for (const id of new Set(prendas.map((p) => p.pedidoId))) {
+            const pendientes = await tx.detallePedido.count({
+              where: {
+                pedidoId: id,
+                guiaDespachoId: null,
+                estadoOperacion: { not: "Entregado" },
+              },
+            });
+            if (!pendientes)
+              await tx.pedido.update({
+                where: { id },
+                data: { estado: "Despachado", fechaFinEmpaque: new Date() },
+              });
+          }
+          return guia;
+        },
+        { timeout: 30000 },
+      );
       if (prendasIds.length > 0) {
         // Buscamos a quién le pertenece este pedido
         const detalleReferencia = await prisma.detallePedido.findFirst({
@@ -280,11 +370,13 @@ export async function PUT(request: Request) {
       where: { id: pedidoId },
       include: { detalles: true },
     });
-    const totalDetalles = pedidoActualizado?.detalles.length || 0;
-    const completados =
-      pedidoActualizado?.detalles.filter(
-        (d) => d.estadoEmpaque === "Preparado" || d.guiaDespachoId !== null,
-      ).length || 0;
+    const porDespachar = (pedidoActualizado?.detalles || []).filter(
+      (d) => !entregadoEnVenta(d),
+    );
+    const totalDetalles = porDespachar.length;
+    const completados = porDespachar.filter(
+      (d) => d.estadoEmpaque === "Preparado" || d.guiaDespachoId !== null,
+    ).length;
     let nuevoEstado = pedidoActualizado?.estado;
     let fechaFin = pedidoActualizado?.fechaFinEmpaque;
 
@@ -305,6 +397,9 @@ export async function PUT(request: Request) {
     });
     return NextResponse.json({ success: true, data: resultadoFinal });
   } catch (error) {
+    if (error instanceof DespachoError)
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    console.error("Error en Despacho:", error);
     return NextResponse.json({ error: "Error interno" }, { status: 500 });
   }
 }

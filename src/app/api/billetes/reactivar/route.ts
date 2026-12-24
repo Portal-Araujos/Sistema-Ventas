@@ -7,6 +7,7 @@ import {
   hasPermission,
   unauthorizedResponse,
 } from "@/lib/api-auth";
+import { billetesVisibles, esVendedor } from "@/lib/solo-propios";
 
 export async function POST(request: Request) {
   const session = await getApiSession();
@@ -24,6 +25,13 @@ export async function POST(request: Request) {
       { error: "Codigo y motivo validos son obligatorios" },
       { status: 400 },
     );
+  if (
+    esVendedor(session) &&
+    (await prisma.billetePromocional.count({
+      where: { codigo: codigo, ...billetesVisibles(session) },
+    })) !== 1
+  )
+    return forbiddenResponse();
   try {
     await prisma.$transaction(async (tx) => {
       const billete = await tx.billetePromocional.findUnique({

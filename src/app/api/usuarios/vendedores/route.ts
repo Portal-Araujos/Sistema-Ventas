@@ -17,6 +17,7 @@ export async function GET() {
       where: {
         activo: true,
         rol: { nombre: "vendedor" },
+        ...(session.rol === "vendedor" ? { id: session.id } : {}),
       },
       select: {
         id: true,

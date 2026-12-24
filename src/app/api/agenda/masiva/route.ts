@@ -41,6 +41,11 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
+    if (userRol === "vendedor" && vendedorId !== payload.id)
+      return NextResponse.json(
+        { error: "Solo puedes agendar visitas a tu nombre." },
+        { status: 403 },
+      );
     const escuelasAfectadas = await prisma.institution.findMany({
       where: { id: { in: institucionIds } },
       include: {

@@ -1,6 +1,8 @@
 import { bloquearPorCambioDeVenta } from "@/lib/billetes/cambio-venta";
 import { vincularBilletesEnVenta } from "@/lib/billetes/vincular";
+import { fechaGrupo, mismoGrupo } from "@/lib/bodegas";
 import { getJwtSecret } from "@/lib/jwt";
+import { pedidosVisibles, tocaPedidosAjenos } from "@/lib/solo-propios";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { enviarPushNotificaciones } from "@/lib/push";
@@ -43,27 +45,14 @@ export async function GET(request: Request) {
       }
     } else {
       whereCondition.estado = { not: "Borrador" };
-      if (userRol === "vendedor") {
-        const vendedorInfo = await prisma.usuario.findUnique({
-          where: { id: userId },
-          include: { institucionesAsignadas: { select: { id: true } } },
-        });
-        const misEscuelas =
-          vendedorInfo?.institucionesAsignadas.map((i: any) => i.id) || [];
-
-        whereCondition.OR = [
-          { usuarioId: userId },
-          { institucionId: { in: misEscuelas } },
-        ];
-      }
+      Object.assign(
+        whereCondition,
+        pedidosVisibles({ id: userId, rol: userRol }),
+      );
     }
 
     if (institucionIdParam) {
-      if (whereCondition.OR) {
-        whereCondition.AND = [{ institucionId: institucionIdParam }];
-      } else {
-        whereCondition.institucionId = institucionIdParam;
-      }
+      whereCondition.institucionId = institucionIdParam;
     }
     if (fechaInicio || fechaFin) {
       const startStr = fechaInicio
@@ -72,16 +61,10 @@ export async function GET(request: Request) {
       const endStr = fechaFin
         ? `${fechaFin}T23:59:59.999-05:00`
         : "2099-12-31T23:59:59.999-05:00";
-      if (whereCondition.AND) {
-        whereCondition.AND.push({
-          createdAt: { gte: new Date(startStr), lte: new Date(endStr) },
-        });
-      } else {
-        whereCondition.createdAt = {
-          gte: new Date(startStr),
-          lte: new Date(endStr),
-        };
-      }
+      whereCondition.createdAt = {
+        gte: new Date(startStr),
+        lte: new Date(endStr),
+      };
     }
     const [pedidos, pedidosMaestros] = await Promise.all([
       prisma.pedido.findMany({
@@ -109,7 +92,12 @@ export async function GET(request: Request) {
       }),
       prisma.pedido.findMany({
         where: { estado: { not: "Borrador" } },
-        select: { id: true, institucionId: true, fechaRequerida: true },
+        select: {
+          id: true,
+          institucionId: true,
+          usuarioId: true,
+          fechaRequerida: true,
+        },
         orderBy: { createdAt: "asc" },
       }),
     ]);
@@ -117,7 +105,10 @@ export async function GET(request: Request) {
       ...new Set(pedidos.map((p: any) => p.institucionId)),
     ];
     const ventasGuardadas = await prisma.venta.findMany({
-      where: { institucionId: { in: institucionIds } },
+      where: {
+        institucionId: { in: institucionIds },
+        ...(userRol === "vendedor" ? { vendedorId: userId } : {}),
+      },
       select: {
         id: true,
         numContrato: true,
@@ -145,6 +136,7 @@ export async function GET(request: Request) {
       "en empaque",
       "Listos para el despacho",
       "Despacho",
+      "Entregado", // Entregado en la venta: no retrasa al resto del pedido
     ];
 
     for (const ped of pedidos as any[]) {
@@ -152,21 +144,19 @@ export async function GET(request: Request) {
       let contratoExtraido = ped.numContrato
         ? String(ped.numContrato).trim()
         : "S/N";
-      const fr = ped.fechaRequerida
-        ? new Date(ped.fechaRequerida).toISOString().split("T")[0]
-        : "sin-fecha";
+      // Separa a cada vendedor, aunque vendan en la misma institución
+      const grupoKey =
+        ped.estado === "Borrador"
+          ? `${instId}_${ped.usuarioId}`
+          : `${instId}_${fechaGrupo(ped)}_${ped.usuarioId}`;
 
-      let grupoKey = instId;
-      if (ped.estado !== "Borrador") {
-        grupoKey = `${instId}_${fr}`;
-      } else {
-        grupoKey = `${instId}_${ped.usuarioId}`; // Separa a cada vendedor
-      }
-
-      const ventaAsociada = ventasGuardadas.find((v) => {
+      const ventasDelContrato = ventasGuardadas.filter((v) => {
         const vNum = v.numContrato ? String(v.numContrato).trim() : "S/N";
         return vNum === contratoExtraido && v.institucionId === instId;
       });
+      const ventaAsociada =
+        ventasDelContrato.find((v) => v.vendedorId === ped.usuarioId) ??
+        (contratoExtraido !== "S/N" ? ventasDelContrato[0] : undefined);
 
       let estadoRealPedido = ped.estado;
       if (ped.estado !== "Borrador") {
@@ -174,7 +164,7 @@ export async function GET(request: Request) {
           (d: any) => d.estadoOperacion || "Pendiente en revision",
         );
         if (estPrendas.length > 0) {
-          let estadoMasRetrasado = "Despacho";
+          let estadoMasRetrasado = "Entregado";
           for (const est of estPrendas) {
             if (
               prioridadEstados.indexOf(est) <
@@ -192,12 +182,7 @@ export async function GET(request: Request) {
         fechaValida = null;
 
       if (!mapaGrupos.has(grupoKey)) {
-        const pedidoBase = pedidosMaestros.find((pm: any) => {
-          const frPm = pm.fechaRequerida
-            ? new Date(pm.fechaRequerida).toISOString().split("T")[0]
-            : "sin-fecha";
-          return pm.institucionId === instId && frPm === fr;
-        });
+        const pedidoBase = pedidosMaestros.find((pm) => mismoGrupo(pm, ped));
         const idMaestro = pedidoBase ? pedidoBase.id : ped.id;
 
         mapaGrupos.set(grupoKey, {
@@ -218,6 +203,7 @@ export async function GET(request: Request) {
           estado: estadoRealPedido,
           updatedAt: ped.updatedAt,
           pedidosAsociados: [],
+          contratos: new Set<string>(),
         });
       } else {
         const grupo = mapaGrupos.get(grupoKey);
@@ -272,10 +258,14 @@ export async function GET(request: Request) {
         numeroCedula: ventaAsociada?.numeroCedula || "",
       });
 
-      const numContratosEnPedido =
+      // Un contrato puede tener un pedido por bodega: se cuenta una sola vez.
+      const contratosDelPedido: string[] =
         contratoExtraido !== "S/N"
-          ? contratoExtraido.split(",").filter(Boolean).length
-          : 1;
+          ? contratoExtraido.split(",").filter(Boolean)
+          : [ped.id];
+      const contratosAntes = grupo.contratos.size;
+      contratosDelPedido.forEach((c) => grupo.contratos.add(c.trim()));
+      const numContratosEnPedido = grupo.contratos.size - contratosAntes;
       grupo.contratosTotal += numContratosEnPedido;
       grupo.paquetesCantidad += numContratosEnPedido;
       grupo.totalPrendas += unidadesEnEstePedido;
@@ -285,6 +275,7 @@ export async function GET(request: Request) {
 
     const resultado = Array.from(mapaGrupos.values()).map((g) => ({
       ...g,
+      contratos: undefined,
       fechaCreacionTexto: new Date(g.fechaCreacion).toLocaleDateString(
         "es-EC",
         { timeZone: "America/Guayaquil" },
@@ -348,6 +339,20 @@ export async function PUT(request: Request) {
       clientesContactados,
     } = body;
 
+    if (
+      await tocaPedidosAjenos(
+        { id: userIdFallback, rol: userRol },
+        {
+          pedidos: [id],
+          prendas: [body.prendasIds, body.prendaId],
+        },
+      )
+    )
+      return NextResponse.json(
+        { error: "Este pedido es de otro vendedor." },
+        { status: 403 },
+      );
+
     if (modo === "recepcion_vendedor") {
       const { prendasIds } = body;
       if (!prendasIds || prendasIds.length === 0)
@@ -393,12 +398,13 @@ export async function PUT(request: Request) {
 
     if (modo === "masivo") {
       const whereMasivo: any = { institucionId, estado: "Borrador" };
-      if (body.vendedorId) whereMasivo.usuarioId = body.vendedorId;
-      else if (userRol === "vendedor") whereMasivo.usuarioId = userIdFallback;
+      if (userRol === "vendedor") whereMasivo.usuarioId = userIdFallback;
+      else if (body.vendedorId) whereMasivo.usuarioId = body.vendedorId;
 
       const pedidosAEnviar = await prisma.pedido.findMany({
         where: whereMasivo,
         include: { institucion: { select: { nombre: true } } },
+        orderBy: { createdAt: "asc" },
       });
 
       if (pedidosAEnviar.length > 0) {
@@ -407,8 +413,13 @@ export async function PUT(request: Request) {
           data: {
             estado: "Pendiente en revisión",
             fechaRequerida: fechaParseada,
-            clientesContactados: parseInt(clientesContactados) || 0,
           },
+        });
+        // Es el total de todo el envío: se guarda en un solo pedido para no
+        // sumarlo varias veces en los indicadores.
+        await prisma.pedido.update({
+          where: { id: pedidosAEnviar[0].id },
+          data: { clientesContactados: parseInt(clientesContactados) || 0 },
         });
         const primerPedido = pedidosAEnviar[0];
         const codigoOP = `PED-${primerPedido.id.slice(0, 6).toUpperCase()}`;
@@ -437,12 +448,8 @@ export async function PUT(request: Request) {
       const idEscuelaReal = pedidoAntiguo
         ? pedidoAntiguo.institucionId
         : institucionId;
-      let vendedorFinalId = pedidoAntiguo?.usuarioId || userIdFallback;
-      const dueñoEscuela = await prisma.usuario.findFirst({
-        where: { institucionesAsignadas: { some: { id: idEscuelaReal } } },
-        select: { id: true },
-      });
-      if (dueñoEscuela) vendedorFinalId = dueñoEscuela.id;
+      // Sigue siendo de quien lo vendió, aunque la escuela cambie de vendedor.
+      const vendedorFinalId = pedidoAntiguo?.usuarioId || userIdFallback;
 
       if (detalles) {
         if (
@@ -487,6 +494,7 @@ export async function PUT(request: Request) {
               cantidad: parseInt(d.cantidad) || 1,
               bordado: d.bordado || null,
               observacion: d.observacion || null,
+              esObsequio: d.esObsequio === true,
               estadoOperacion: d.entregadoHoy
                 ? "Entregado"
                 : "Pendiente en revision",
@@ -499,9 +507,32 @@ export async function PUT(request: Request) {
         await prisma.pedido.update({ where: { id }, data: updateData });
       }
       if (pedidoAntiguo) {
-        const ventaExistente = await prisma.venta.findFirst({
-          where: { institucionId: idEscuelaReal, numContrato: oldNumContrato },
+        // El pedido de la otra bodega comparte el contrato: cambia a la vez.
+        if (pedidoAntiguo.numContrato && oldNumContrato !== "S/N")
+          await prisma.pedido.updateMany({
+            where: {
+              id: { not: id },
+              usuarioId: vendedorFinalId,
+              institucionId: idEscuelaReal,
+              numContrato: pedidoAntiguo.numContrato,
+            },
+            data: {
+              ...(numContrato !== undefined
+                ? { numContrato: numContratoLimpio || null }
+                : {}),
+              ...(nombreCliente !== undefined ? { nombreCliente } : {}),
+            },
+          });
+        const ventasDelContrato = await prisma.venta.findMany({
+          where: {
+            institucionId: idEscuelaReal,
+            numContrato: oldNumContrato,
+            ...(userRol === "vendedor" ? { vendedorId: userIdFallback } : {}),
+          },
         });
+        const ventaExistente =
+          ventasDelContrato.find((v) => v.vendedorId === vendedorFinalId) ??
+          (oldNumContrato !== "S/N" ? ventasDelContrato[0] : undefined);
 
         const ventaData: any = {};
         if (nombreCliente !== undefined)
@@ -601,7 +632,8 @@ export async function POST(request: Request) {
       select: { id: true },
     });
 
-    if (dueñoEscuela) {
+    // Un vendedor vende a su nombre aunque la escuela esté asignada a otro.
+    if (dueñoEscuela && userRol !== "vendedor") {
       vendedorFinalId = dueñoEscuela.id;
     }
     let isElectro = false;

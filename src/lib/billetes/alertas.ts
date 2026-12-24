@@ -3,12 +3,14 @@ import { hasPermission, type ApiSession } from "@/lib/api-auth";
 
 /** Se evalua al consultar notificaciones; no requiere abrir la pantalla de billetes. */
 export async function generarAvisosAuditoria(session: ApiSession) {
-  const todos = [
-    "ventas:validar",
-    "ventas:validar_masivo",
-    "billetes:ver",
-    "billetes:revisar",
-  ].some((p) => hasPermission(session, p));
+  const todos =
+    session.rol !== "vendedor" &&
+    [
+      "ventas:validar",
+      "ventas:validar_masivo",
+      "billetes:ver",
+      "billetes:revisar",
+    ].some((p) => hasPermission(session, p));
   if (
     !todos &&
     session.rol !== "vendedor" &&

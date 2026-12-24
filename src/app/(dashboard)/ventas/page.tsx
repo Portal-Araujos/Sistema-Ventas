@@ -6,6 +6,7 @@ import {
 } from "@/components/shared/PermissionsProvider";
 
 import TicketAttachments, {
+  errorDeAdjuntos,
   pegarArchivosTicket,
 } from "@/components/shared/TicketAttachments";
 
@@ -43,6 +44,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { textoBordado } from "@/lib/prendas";
 
 import {
   Table,
@@ -780,10 +782,7 @@ export default function VentasPage() {
         setUsuariosSeleccionadosTicket([]);
         showToast("exito", "¡Ticket generado y asignado!");
       } else {
-        showToast(
-          "error",
-          "Error al crear el ticket (Verifica el formato del archivo)",
-        );
+        showToast("error", await errorDeAdjuntos(res, archivoTicketVenta));
       }
     } catch (error) {
       showToast("error", "Error de conexión");
@@ -1314,9 +1313,9 @@ export default function VentasPage() {
                                         ({p.color} - {p.talla})
                                       </span>
                                     </p>
-                                    {p.bordado || p.observacion ? (
+                                    {textoBordado(p.bordado) || p.observacion ? (
                                       <div className="pl-2 mt-1 border-l-2 border-blue-500 space-y-0.5">
-                                        {p.bordado && (
+                                        {textoBordado(p.bordado) && (
                                           <p className="text-[10px] text-blue-200">
                                             🧵{" "}
                                             <span className="font-semibold text-white">
@@ -1337,7 +1336,9 @@ export default function VentasPage() {
                                       </div>
                                     ) : (
                                       <p className="text-[9px] text-gray-500 italic pl-2 mt-0.5">
-                                        Prenda estándar (Sin bordado)
+                                        {p.bordado
+                                          ? "Equipo electro"
+                                          : "Prenda estándar (Sin bordado)"}
                                       </p>
                                     )}
                                   </div>

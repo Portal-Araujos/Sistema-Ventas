@@ -19,10 +19,12 @@ export async function GET(request: Request) {
     const vendedorId = searchParams.get("vendedorId");
     const fechaDesde = searchParams.get("fechaDesde");
     const fechaHasta = searchParams.get("fechaHasta");
+    const esVendedor = userRol === "vendedor";
     const esAdmin =
-      userRol === "super_admin" ||
-      userPermisos.includes("agenda:asignar") ||
-      userPermisos.includes("instituciones:gestionar_asignaciones");
+      !esVendedor &&
+      (userRol === "super_admin" ||
+        userPermisos.includes("agenda:asignar") ||
+        userPermisos.includes("instituciones:gestionar_asignaciones"));
     const targetUserId =
       esAdmin && vendedorId ? vendedorId : !esAdmin ? userIdSession : null;
 
@@ -189,7 +191,11 @@ export async function GET(request: Request) {
         OR: [
           { vendedorId: null },
           { vendedorId: "" },
-          { visitas: { none: {} } },
+          // Un vendedor no ve las escuelas que ya tiene otro vendedor.
+          {
+            visitas: { none: {} },
+            ...(esVendedor ? { vendedorId: userIdSession } : {}),
+          },
         ],
       },
       include: {
@@ -219,7 +225,12 @@ export async function GET(request: Request) {
     const visitadasCount = await prisma.institution.count({
       where: {
         ...instWhere,
-        visitas: { some: { estadoGestion: { notIn: estadosPendientes } } },
+        visitas: {
+          some: {
+            estadoGestion: { notIn: estadosPendientes },
+            ...(esVendedor ? { usuarioId: userIdSession } : {}),
+          },
+        },
       },
     });
     const porcentaje =
@@ -323,6 +334,11 @@ export async function POST(request: Request) {
       horaProgramada,
       tipoGestion,
     } = body;
+    if (payload.rol === "vendedor" && usuarioId !== payload.id)
+      return NextResponse.json(
+        { error: "Solo puedes agendar visitas a tu nombre." },
+        { status: 403 },
+      );
     const escuela = await prisma.institution.findUnique({
       where: { id: institucionId },
       include: { vendedor: { select: { nombre: true, id: true } } },

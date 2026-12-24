@@ -28,6 +28,8 @@ export async function GET(request: Request) {
     const userId = session.id;
     const userRol = session.rol;
     const userPermisos = session.permisos;
+    // Un vendedor ve solo los tickets que creó o le asignaron.
+    const esVendedor = userRol === "vendedor";
     const { searchParams } = new URL(request.url);
 
     if (searchParams.get("alertas") === "true") {
@@ -41,7 +43,7 @@ export async function GET(request: Request) {
         OR: [
           { asignados: { some: { id: userId } } },
           { creadorId: userId },
-          ...(usuario?.esJefe && usuario.departamento
+          ...(!esVendedor && usuario?.esJefe && usuario.departamento
             ? [{ tipo: usuario.departamento.nombre }]
             : []),
         ],
@@ -104,7 +106,7 @@ export async function GET(request: Request) {
       include: { departamento: true },
     });
     const miDepartamento = dbUser?.departamento?.nombre || "General";
-    const esJefe = dbUser?.esJefe || false;
+    const esJefe = (!esVendedor && dbUser?.esJefe) || false;
     const ticketId = searchParams.get("id");
 
     if (ticketId) {
@@ -356,7 +358,8 @@ export async function POST(request: Request) {
           ticketRelacionado.asignados.some(
             (assignedUser) => assignedUser.id === userId,
           ) ||
-          (currentUser?.esJefe === true &&
+          (session.rol !== "vendedor" &&
+            currentUser?.esJefe === true &&
             currentUser.departamento?.nombre === ticketRelacionado.tipo) ||
           (await puedeConsultarCambio(
             prisma,
@@ -728,7 +731,11 @@ export async function PUT(request: Request) {
       !hasPermission(session, "ver_todos_tickets") &&
       ticket.creadorId !== session.id &&
       !ticket.asignados.some((u) => u.id === session.id) &&
-      !(lector?.esJefe && lector.departamento?.nombre === ticket.tipo) &&
+      !(
+        session.rol !== "vendedor" &&
+        lector?.esJefe &&
+        lector.departamento?.nombre === ticket.tipo
+      ) &&
       !(await puedeConsultarCambio(prisma, session, ticket.pedidoId))
     )
       return forbiddenResponse();

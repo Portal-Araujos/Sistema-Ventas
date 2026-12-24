@@ -28,7 +28,7 @@ async function destinos(session: ApiSession) {
     ...(["administrador", "super_admin"].includes(session.rol)
       ? [{ rolDestino: "admin" }]
       : []),
-    ...(usuario?.esJefe && usuario.departamentoId
+    ...(session.rol !== "vendedor" && usuario?.esJefe && usuario.departamentoId
       ? [
           {
             usuarioDestino: { is: { departamentoId: usuario.departamentoId } },

@@ -10,6 +10,9 @@ export type ApiSession = {
   permisos: string[];
 };
 
+// Permisos que abren lo de otras personas: no aplican al rol vendedor.
+const PERMISOS_SOBRE_TODOS = ["ver_todos_tickets", "billetes:ver_todos"];
+
 export async function getApiSession(): Promise<ApiSession | null> {
   const token = (await cookies()).get("session_token")?.value;
   if (!token) return null;
@@ -59,7 +62,10 @@ export async function getApiSession(): Promise<ApiSession | null> {
     id: user.id,
     sessionId: payload.sessionId,
     rol: user.rol.nombre,
-    permisos: parsedPermissions,
+    permisos:
+      user.rol.nombre === "vendedor"
+        ? parsedPermissions.filter((p) => !PERMISOS_SOBRE_TODOS.includes(p))
+        : parsedPermissions,
   };
 }
 

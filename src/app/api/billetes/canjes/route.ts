@@ -6,6 +6,7 @@ import {
   hasPermission,
   unauthorizedResponse,
 } from "@/lib/api-auth";
+import { billetesVisibles, esVendedor } from "@/lib/solo-propios";
 export async function GET() {
   const session = await getApiSession();
   if (!session) return unauthorizedResponse();
@@ -15,6 +16,14 @@ export async function GET() {
   )
     return forbiddenResponse();
   const canjes = await prisma.canjeBillete.findMany({
+    where: esVendedor(session)
+      ? {
+          OR: [
+            { usuarioCajeroId: session.id },
+            { billetes: { some: billetesVisibles(session) } },
+          ],
+        }
+      : {},
     orderBy: { fechaReclamo: "desc" },
     select: {
       id: true,
@@ -26,7 +35,10 @@ export async function GET() {
       novedad: true,
       skuReferencia: { select: { codigo: true, tipoRopa: true } },
       usuarioCajero: { select: { nombre: true } },
-      billetes: { select: { codigo: true, denominacion: true } },
+      billetes: {
+        where: billetesVisibles(session),
+        select: { codigo: true, denominacion: true },
+      },
     },
   });
   return NextResponse.json({ canjes });

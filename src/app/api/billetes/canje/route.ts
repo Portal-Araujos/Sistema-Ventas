@@ -6,6 +6,7 @@ import {
   hasPermission,
   unauthorizedResponse,
 } from "@/lib/api-auth";
+import { billetesVisibles, esVendedor } from "@/lib/solo-propios";
 
 import { ErrorCanje, canjearBilletes } from "@/lib/billetes/canje";
 
@@ -16,8 +17,8 @@ export async function GET(request: Request) {
   const codigo = new URL(request.url).searchParams.get("codigo") || "";
   if (!/^AD(1|5|10|20|50)-\d{6}$/.test(codigo))
     return NextResponse.json({ error: "Codigo invalido" }, { status: 400 });
-  const billete = await prisma.billetePromocional.findUnique({
-    where: { codigo },
+  const billete = await prisma.billetePromocional.findFirst({
+    where: { codigo, ...billetesVisibles(session) },
     select: {
       codigo: true,
       estado: true,
@@ -76,6 +77,13 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+  if (
+    esVendedor(session) &&
+    (await prisma.billetePromocional.count({
+      where: { codigo: { in: codigos as string[] }, ...billetesVisibles(session) },
+    })) !== codigos.length
+  )
+    return forbiddenResponse();
   try {
     const resultado = await canjearBilletes({
       codigos: codigos as string[],

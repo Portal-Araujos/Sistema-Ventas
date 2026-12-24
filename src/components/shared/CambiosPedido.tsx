@@ -12,6 +12,7 @@ import TicketChatDrawer from "@/components/shared/TicketChatDrawer";
 import TicketAssignees from "@/components/shared/TicketAssignees";
 import { usePermissions } from "@/components/shared/PermissionsProvider";
 import TicketAttachments, {
+  errorDeAdjuntos,
   pegarArchivosTicket,
 } from "@/components/shared/TicketAttachments";
 import PrendaCombobox from "@/components/shared/PrendaCombobox";
@@ -215,8 +216,8 @@ export default function CambiosPedido({
         file.forEach((adjunto) => data.append("file", adjunto));
         res = await fetch("/api/tickets", { method: "POST", body: data });
       }
+      if (!res.ok) throw new Error(await errorDeAdjuntos(res, file));
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
       await cargar(pedidoId);
       setModo(null);
       await onRefresh();

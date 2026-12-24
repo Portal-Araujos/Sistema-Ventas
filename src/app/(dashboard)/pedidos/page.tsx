@@ -28,6 +28,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { textoBordado } from "@/lib/prendas";
 import {
   Dialog,
   DialogContent,
@@ -37,6 +38,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import ContratoVentaForm from "@/components/shared/ContratoVentaForm";
+import { EtiquetaBodega } from "@/app/features/comercial/components/BuscadorProducto";
 import CambiosPedido from "@/components/shared/CambiosPedido";
 
 function PedidosPageContent() {
@@ -483,6 +485,7 @@ function PedidosPageContent() {
 
   const calcularEstadisticas = (item: any) => {
     let tot = 0,
+      entregado = 0,
       desp = 0,
       listo = 0,
       rec = 0;
@@ -492,13 +495,15 @@ function PedidosPageContent() {
       ped.detalles?.forEach((d: any) => {
         tot += d.cantidad || 1;
         if (d.guiaDespachoId) desp += d.cantidad || 1;
+        else if (d.estadoOperacion === "Entregado")
+          entregado += d.cantidad || 1;
         else if (d.estadoEmpaque === "Preparado") listo += d.cantidad || 1;
         if (d.recibidoPorVendedor) rec += d.cantidad || 1;
         estadosUnicos.add(d.estadoOperacion || "Pendiente en revision");
       });
     });
 
-    const saldo = tot - desp;
+    const saldo = tot - desp - entregado;
     const estadoMostrar =
       item.estado === "Borrador"
         ? "Borrador"
@@ -687,6 +692,9 @@ function PedidosPageContent() {
                         <div className="font-bold text-gray-900 text-sm">
                           {item.institucionNombre}
                         </div>
+                        <div className="text-[11px] text-gray-500">
+                          Vendedor: {item.vendedorNombre}
+                        </div>
                       </td>
                       <td className="p-3.5 text-center font-semibold text-gray-700">
                         {item.contratosTotal}
@@ -843,7 +851,7 @@ function PedidosPageContent() {
                                 variant="ghost"
                                 title="Eliminar Registro"
                                 className="h-8 w-8 text-red-600 hover:bg-red-50"
-                                onClick={() => handleEliminarPedido(item.id)}
+                                onClick={() => handleEliminarPedido(item)}
                               >
                                 <Trash2 size={15} />
                               </Button>
@@ -994,6 +1002,9 @@ function PedidosPageContent() {
                           >
                             Contrato #{ped.numContrato}
                           </Badge>
+                          {["TEXTIL", "ELECTRO"].includes(ped.tipoPedido) && (
+                            <EtiquetaBodega linea={ped.tipoPedido} />
+                          )}
                           <span className="text-xs font-bold text-gray-800">
                             {ped.nombreCliente}
                           </span>
@@ -1045,6 +1056,11 @@ function PedidosPageContent() {
                                     </td>
                                     <td className="py-2 font-bold text-gray-800">
                                       {p.tipoRopa}
+                                      {p.esObsequio && (
+                                        <span className="ml-1.5 text-[9px] font-black text-emerald-700">
+                                          OBSEQUIO
+                                        </span>
+                                      )}
                                     </td>
                                     <td className="py-2 text-gray-600">
                                       {p.color}
@@ -1060,7 +1076,8 @@ function PedidosPageContent() {
                                         {p.observacion || "-"}
                                       </div>
                                       <div className="text-gray-500 italic mt-0.5">
-                                        {p.bordado || "Sin bordado"}
+                                        {textoBordado(p.bordado) ||
+                                          (p.bordado ? "" : "Sin bordado")}
                                       </div>
                                     </td>
                                     <td className="py-2 text-center">
@@ -1511,6 +1528,9 @@ function PedidosPageContent() {
                         <p className="text-[10px] text-primary font-black uppercase">
                           Contrato #{ped.numContrato || "S/N"}
                         </p>
+                        {["TEXTIL", "ELECTRO"].includes(ped.tipoPedido) && (
+                          <EtiquetaBodega linea={ped.tipoPedido} />
+                        )}
                       </div>
                       <p className="text-xs font-bold text-gray-900 leading-tight">
                         {ped.nombreCliente}

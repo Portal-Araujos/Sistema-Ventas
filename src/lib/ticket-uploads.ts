@@ -74,12 +74,46 @@ function detectAttachmentType(buffer: Buffer): {
     return { mimeType: "audio/wav", extension: ".wav" };
   }
 
+  if (
+    ["II*\0", "MM\0*"].includes(buffer.subarray(0, 4).toString("latin1"))
+  ) {
+    return { mimeType: "image/tiff", extension: ".tiff" };
+  }
+  if (
+    buffer.length >= 18 &&
+    buffer.subarray(0, 2).toString("ascii") === "BM" &&
+    [12, 40, 52, 56, 64, 108, 124].includes(buffer.readUInt32LE(14))
+  ) {
+    return { mimeType: "image/bmp", extension: ".bmp" };
+  }
+
+  // Fotos de iPhone (HEIC) y AVIF usan la misma cabecera "ftyp" que MP4.
+  if (
+    buffer.length >= 12 &&
+    buffer.subarray(4, 8).toString("ascii") === "ftyp"
+  ) {
+    const marca = buffer.subarray(8, 12).toString("ascii");
+    if (["avif", "avis"].includes(marca))
+      return { mimeType: "image/avif", extension: ".avif" };
+    if (
+      ["heic", "heix", "heim", "heis", "hevc", "hevx", "mif1", "msf1"].includes(
+        marca,
+      )
+    )
+      return { mimeType: "image/heic", extension: ".heic" };
+  }
+
   // Si necesitas MP4/M4A (ftyp)
   if (
     buffer.length >= 8 &&
     buffer.subarray(4, 8).toString("ascii") === "ftyp"
   ) {
     return { mimeType: "audio/mp4", extension: ".m4a" };
+  }
+
+  // Algunos programas y escáneres escriben datos antes de la cabecera del PDF.
+  if (buffer.subarray(0, 1024).includes("%PDF-")) {
+    return { mimeType: "application/pdf", extension: ".pdf" };
   }
 
   return null;
@@ -96,7 +130,7 @@ export async function storeTicketAttachment(file: File) {
   const detectedType = detectAttachmentType(buffer);
   if (!detectedType) {
     throw new InvalidTicketAttachmentError(
-      "Solo se permiten PDFs, Imágenes (JPG/PNG/GIF/WebP) y Audios (WebM/MP3/OGG/WAV).",
+      "Solo se permiten PDFs, Imágenes (JPG/PNG/GIF/WebP/HEIC/AVIF/BMP/TIFF) y Audios (WebM/MP3/OGG/WAV).",
     );
   }
 
@@ -134,13 +168,13 @@ export async function ticketMessageData(
     );
   // Validate the whole batch before writing any file to disk.
   for (const file of files) {
-    if (
-      !file.size ||
-      file.size > MAX_ATTACHMENT_SIZE ||
-      !detectAttachmentType(Buffer.from(await file.arrayBuffer()))
-    )
+    if (!file.size || file.size > MAX_ATTACHMENT_SIZE)
       throw new InvalidTicketAttachmentError(
-        "Adjunto inválido: usa imágenes PNG/JPG/GIF/WebP, PDF o audio de hasta 10 MB.",
+        `"${file.name}" está vacío o supera los 10 MB.`,
+      );
+    if (!detectAttachmentType(Buffer.from(await file.arrayBuffer())))
+      throw new InvalidTicketAttachmentError(
+        `"${file.name}" no es un formato permitido. Usa imágenes (JPG, PNG, WebP, GIF, HEIC, AVIF, BMP, TIFF), PDF o audio.`,
       );
   }
   if (!files.length)

@@ -8,6 +8,7 @@ import {
   forbiddenResponse,
 } from "@/lib/api-auth";
 import { getJwtSecret } from "@/lib/jwt";
+import { pedidosVisibles } from "@/lib/solo-propios";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { jwtVerify } from "jose";
@@ -86,6 +87,7 @@ export async function GET(request: Request) {
         where: {
           numContrato: { in: numContratos },
           institucionId: { in: instIds },
+          ...pedidosVisibles({ id: userId, rol: userRol }),
         },
         select: {
           numContrato: true,
@@ -107,14 +109,17 @@ export async function GET(request: Request) {
     }
 
     const dataFormateada = ventas.map((v) => {
-      const ped = pedidosAsociados.find(
+      // Un contrato puede tener un pedido por bodega.
+      const pedidos = pedidosAsociados.filter(
         (p) =>
           p.numContrato === v.numContrato &&
           p.institucionId === v.institucionId,
       );
+      const ped = pedidos[0];
+      const prendas = pedidos.flatMap((p) => p.detalles);
       let fechaDespachoStr = "";
-      if (ped && ped.detalles.length > 0) {
-        const prendasConGuia = ped.detalles.filter((d: any) => d.guiaDespacho);
+      if (prendas.length > 0) {
+        const prendasConGuia = prendas.filter((d: any) => d.guiaDespacho);
         if (prendasConGuia.length > 0) {
           // Tomar la primera fecha encontrada (o la más reciente) y formatearla
           const fechaRaw = prendasConGuia[0].guiaDespacho.fechaDespacho;
@@ -144,7 +149,7 @@ export async function GET(request: Request) {
         cuotaMensual: v.cuotaMensual,
         nombreCliente: v.nombreCliente ?? ped?.nombreCliente ?? "",
         observacion: ped?.observacion || "",
-        prendas: ped?.detalles || [],
+        prendas,
         abono: v.abono,
         tipoClienteId: v.tipoClienteId?.toString(),
         tieneCedula: v.tieneCedula,
@@ -244,7 +249,11 @@ export async function POST(request: Request) {
           },
         });
         await tx.pedido.updateMany({
-          where: { institucionId, numContrato: String(numContrato).trim() },
+          where: {
+            institucionId,
+            numContrato: String(numContrato).trim(),
+            ...pedidosVisibles({ id: userId, rol: payload.rol }),
+          },
           data: {
             nombreCliente: nombreCliente || "",
             observacion: observacion || "",
@@ -349,6 +358,7 @@ export async function PUT(request: Request) {
         where: {
           institucionId: ventaDb.institucionId,
           numContrato: ventaDb.numContrato,
+          ...pedidosVisibles(session),
         },
         data: {
           numContrato: String(numContrato).trim(), // Le inyectamos el nuevo número

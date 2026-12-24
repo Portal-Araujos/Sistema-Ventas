@@ -101,7 +101,8 @@ export async function GET(request: Request) {
         enTaller += p.cantidad;
       else if (est.includes("empaque") || est.includes("listos"))
         enEmpaque += p.cantidad;
-      else if (est.includes("despacho")) despachadas += p.cantidad;
+      else if (est.includes("despacho") || est.includes("entregado"))
+        despachadas += p.cantidad;
       else enTaller += p.cantidad;
     });
     const hoy = new Date();
@@ -109,6 +110,7 @@ export async function GET(request: Request) {
       where: {
         estadoOperacion: { not: "Despacho" },
         fechaEstimadaConfeccion: { lt: hoy },
+        ...(vendedorId ? { pedido: { usuarioId: vendedorId } } : {}),
       },
     });
     const prendasAtrasadas = prendasAtrasadasRaw.reduce(
@@ -172,6 +174,7 @@ export async function GET(request: Request) {
       where: {
         estado: { notIn: ["Despachado", "Borrador"] },
         fechaRequerida: { not: null },
+        ...(vendedorId ? { usuarioId: vendedorId } : {}),
       },
       orderBy: { fechaRequerida: "asc" },
       take: 5,

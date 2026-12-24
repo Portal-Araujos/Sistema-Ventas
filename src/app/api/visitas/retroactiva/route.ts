@@ -1,9 +1,24 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import {
+  forbiddenResponse,
+  getApiSession,
+  unauthorizedResponse,
+} from "@/lib/api-auth";
+import { esVendedor } from "@/lib/solo-propios";
 
 export async function PUT(request: Request) {
   try {
+    const session = await getApiSession();
+    if (!session) return unauthorizedResponse();
     const { visitaId, habilitar } = await request.json();
+    if (
+      esVendedor(session) &&
+      !(await prisma.visitaAgenda.count({
+        where: { id: visitaId, usuarioId: session.id },
+      }))
+    )
+      return forbiddenResponse();
     const actualizado = await prisma.visitaAgenda.update({
       where: { id: visitaId },
       data: { edicionFechaHabilitada: habilitar },
@@ -21,6 +36,8 @@ export async function PUT(request: Request) {
 }
 export async function POST(request: Request) {
   try {
+    const session = await getApiSession();
+    if (!session) return unauthorizedResponse();
     const { visitaId, nuevaFecha } = await request.json();
     const visita = await prisma.visitaAgenda.findUnique({
       where: { id: visitaId },
@@ -31,9 +48,11 @@ export async function POST(request: Request) {
         { status: 403 },
       );
     }
+    if (esVendedor(session) && visita.usuarioId !== session.id)
+      return forbiddenResponse();
     const fechaBase = new Date(`${nuevaFecha}T12:00:00Z`);
     const ventas = await prisma.venta.findMany({ where: { visitaId } });
-    const numerosContrato = ventas.map((v) => v.numContrato).filter(Boolean);
+    const ventasConContrato = ventas.filter((v) => v.numContrato);
     await prisma.$transaction([
       prisma.visitaAgenda.update({
         where: { id: visitaId },
@@ -43,10 +62,17 @@ export async function POST(request: Request) {
         where: { visitaId },
         data: { fechaVenta: fechaBase },
       }),
-      ...(numerosContrato.length > 0
+      ...(ventasConContrato.length > 0
         ? [
             prisma.pedido.updateMany({
-              where: { numContrato: { in: numerosContrato } },
+              // Solo los pedidos de esas ventas, no los de otro vendedor.
+              where: {
+                OR: ventasConContrato.map((v) => ({
+                  numContrato: v.numContrato,
+                  institucionId: v.institucionId,
+                  usuarioId: v.vendedorId,
+                })),
+              },
               data: { fechaPedido: fechaBase, createdAt: fechaBase },
             }),
           ]

@@ -78,6 +78,29 @@ export const PERMISSION_MODULES = [
     ["activar", "Activar / desactivar códigos"],
     ["gestionar", "Administrar catálogo (permiso anterior)"],
   ]),
+  modulePermissions("Precios y costos", "precios", [
+    ["ver", "Ver precios"],
+    ["editar", "Asignar y editar precios"],
+    ["eliminar", "Quitar precios"],
+    ["plazos", "Administrar plazos y porcentajes"],
+    ["ver_costos", "Ver la columna de costos"],
+  ]),
+  modulePermissions("Promociones", "promociones", [
+    ["ver", "Ver promociones"],
+    ["crear", "Crear promociones"],
+    ["editar", "Editar, activar y desactivar promociones"],
+    ["eliminar", "Eliminar promociones"],
+  ]),
+  modulePermissions("Obsequios autorizados", "obsequios", [
+    ["ver", "Ver obsequios"],
+    ["crear", "Crear obsequios"],
+    ["editar", "Editar, activar y desactivar obsequios"],
+    ["eliminar", "Eliminar obsequios"],
+  ]),
+  modulePermissions("Simulador de ventas", "simulador", [
+    ["ver", "Ver y cotizar en el simulador"],
+    ["registrar", "Registrar ventas desde el simulador"],
+  ]),
   modulePermissions("Pedidos", "pedidos", [
     ["ver", "Ver pedidos"],
     ["crear", "Crear pedidos"],
@@ -160,6 +183,10 @@ export function can(
 }
 export const PAGE_PERMISSIONS: Record<string, string> = {
   "/comercial/billetes": "billetes:ver",
+  "/comercial/precios": "precios:ver",
+  "/comercial/promociones": "promociones:ver",
+  "/comercial/obsequios": "obsequios:ver",
+  "/comercial/simulador": "simulador:ver",
   "/mis-billetes": "ventas:crear",
   "/configuracion/skus": "skus:ver",
   "/instituciones": "instituciones:ver",

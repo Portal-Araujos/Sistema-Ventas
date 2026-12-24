@@ -7,12 +7,22 @@ import {
   unauthorizedResponse,
   forbiddenResponse,
 } from "@/lib/api-auth";
+import { entregadoEnVenta } from "@/lib/bodegas";
+import {
+  esVendedor,
+  pedidosVisibles,
+  tocaPedidosAjenos,
+} from "@/lib/solo-propios";
 export async function GET(request: Request) {
   try {
     const session = await getApiSession();
     if (!session) return unauthorizedResponse();
 
+    const soloMias = { pedido: pedidosVisibles(session) };
     const guias = await prisma.guiaDespacho.findMany({
+      where: esVendedor(session)
+        ? { prendasDespachadas: { some: soloMias } }
+        : {},
       include: {
         institucion: {
           select: {
@@ -21,6 +31,7 @@ export async function GET(request: Request) {
           },
         },
         prendasDespachadas: {
+          where: soloMias,
           include: {
             pedido: {
               include: {
@@ -41,10 +52,9 @@ export async function GET(request: Request) {
         const ped = prenda.pedido;
         if (ped.usuario) vendedores.set(ped.usuario.id, ped.usuario.nombre);
         if (!pedidosInvolucrados.has(ped.id)) {
-          const totalContrato = ped.detalles.reduce(
-            (acc: number, d: any) => acc + (d.cantidad || 1),
-            0,
-          );
+          const totalContrato = ped.detalles
+            .filter((d: any) => !entregadoEnVenta(d))
+            .reduce((acc: number, d: any) => acc + (d.cantidad || 1), 0);
           const totalDespachadoHistorico = ped.detalles
             .filter((d: any) => d.guiaDespachoId !== null)
             .reduce((acc: number, d: any) => acc + (d.cantidad || 1), 0);
@@ -102,6 +112,17 @@ export async function DELETE(request: Request) {
         { error: "Indica la guía y un motivo de al menos 10 caracteres" },
         { status: 400 },
       );
+    if (esVendedor(session)) {
+      const prendas = await prisma.detallePedido.findMany({
+        where: { guiaDespachoId: id },
+        select: { id: true },
+      });
+      if (
+        !prendas.length ||
+        (await tocaPedidosAjenos(session, { prendas: prendas.map((p) => p.id) }))
+      )
+        return forbiddenResponse();
+    }
     const avisoId = await prisma.$transaction(
       async (tx) => {
         const guia = await tx.guiaDespacho.findUnique({

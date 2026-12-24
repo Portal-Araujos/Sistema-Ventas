@@ -22,13 +22,17 @@ export async function GET(
     const where: {
       id: string;
       OR?: Array<
-        { vendedorId: string } | { visitas: { some: { usuarioId: string } } }
+        | { vendedorId: string }
+        | { visitas: { some: { usuarioId: string } } }
+        | { creadoPor: string; vendedorId: null }
       >;
     } = { id };
-    if (session.rol === "vendedor") {
+    const esVendedor = session.rol === "vendedor";
+    if (esVendedor) {
       where.OR = [
         { vendedorId: session.id },
         { visitas: { some: { usuarioId: session.id } } },
+        { creadoPor: session.id, vendedorId: null },
       ];
     }
 
@@ -49,7 +53,10 @@ export async function GET(
         vendedor: { select: { id: true, nombre: true } },
         usuarioCreador: { select: { id: true, nombre: true } },
         visitas: {
-          where: { estadoGestion: { not: "No Visitada" } },
+          where: {
+            estadoGestion: { not: "No Visitada" },
+            ...(esVendedor ? { usuarioId: session.id } : {}),
+          },
           select: {
             id: true,
             tipoGestion: true,
@@ -64,6 +71,7 @@ export async function GET(
           orderBy: { createdAt: "desc" },
         },
         ventas: {
+          where: esVendedor ? { vendedorId: session.id } : {},
           select: {
             id: true,
             numContrato: true,
@@ -109,6 +117,7 @@ export async function PUT(
           OR: [
             { vendedorId: session.id },
             { visitas: { some: { usuarioId: session.id } } },
+            { creadoPor: session.id, vendedorId: null },
           ],
         },
         select: { id: true },

@@ -10,6 +10,18 @@ import {
   unauthorizedResponse,
   forbiddenResponse,
 } from "@/lib/api-auth";
+import {
+  bodegaDe,
+  bodegaDelUsuario,
+  filtroBodega,
+  idGrupo,
+  leerIdGrupo,
+  mismoGrupo,
+} from "@/lib/bodegas";
+import { esEstadoDeTaller } from "@/lib/prendas";
+import { pedidosVisibles, tocaPedidosAjenos } from "@/lib/solo-propios";
+
+class EquiposNoDisponibles extends Error {}
 
 export async function GET(request: Request) {
   try {
@@ -19,9 +31,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     const { payload } = await jwtVerify(token, getJwtSecret());
     const userIdLogueado = String(payload.id);
-    const configBodegas = await prisma.configuracionSeguridad.findFirst();
-    const encargadoTextil = configBodegas?.encargadoBodegaTextilId;
-    const encargadoElectro = configBodegas?.encargadoBodegaElectroId;
+    const bodegaPropia = await bodegaDelUsuario(userIdLogueado);
     const { searchParams } = new URL(request.url);
     const estadoFiltro = searchParams.get("estado") || "TODOS";
     const fechaInicio = searchParams.get("fechaInicio");
@@ -35,7 +45,10 @@ export async function GET(request: Request) {
     finHoy.setHours(23, 59, 59, 999);
 
     const whereBase: any = {
-      pedido: { estado: { not: "Borrador" } },
+      pedido: {
+        estado: { not: "Borrador" },
+        ...pedidosVisibles({ id: payload.id, rol: payload.rol }),
+      },
       estadoOperacion: { not: "Entregado" },
     };
 
@@ -48,15 +61,7 @@ export async function GET(request: Request) {
         : "2099-12-31T23:59:59.999-05:00";
       whereBase.createdAt = { gte: new Date(startStr), lte: new Date(endStr) };
     }
-    if (userIdLogueado === encargadoElectro) {
-      whereBase.bordado = "ELECTRO";
-    } else if (userIdLogueado === encargadoTextil) {
-      whereBase.OR = [
-        { bordado: { not: "ELECTRO" } },
-        { bordado: null },
-        { bordado: "" },
-      ];
-    }
+    if (bodegaPropia) Object.assign(whereBase, filtroBodega(bodegaPropia));
 
     if (fechaInicio || fechaFin) {
       const startStr = fechaInicio
@@ -85,7 +90,12 @@ export async function GET(request: Request) {
         }),
         prisma.pedido.findMany({
           where: { estado: { not: "Borrador" } },
-          select: { id: true, institucionId: true, fechaRequerida: true },
+          select: {
+            id: true,
+            institucionId: true,
+            usuarioId: true,
+            fechaRequerida: true,
+          },
           orderBy: { createdAt: "asc" },
         }),
       ]);
@@ -105,10 +115,8 @@ export async function GET(request: Request) {
     todosLosDetalles.forEach((det: any) => {
       const ped = det.pedido;
       const instId = ped.institucionId;
-      const fr = ped.fechaRequerida
-        ? new Date(ped.fechaRequerida).toISOString().split("T")[0]
-        : "sin-fecha";
-      const grupoKey = `${instId}_${fr}`;
+      const bodega = bodegaDe(det);
+      const grupoKey = idGrupo(ped, bodega);
       const estPrenda = det.estadoOperacion || "Pendiente en revision";
       const fConfeccion = det.fechaEstimadaConfeccion
         ? new Date(det.fechaEstimadaConfeccion)
@@ -147,17 +155,13 @@ export async function GET(request: Request) {
       }
       if (!cumpleFiltro) return;
       if (!mapaEscuelas.has(grupoKey)) {
-        // 🔥 MAGIA: Buscamos el ID del contrato más viejo de esta escuela y fecha
-        const pedidoBase = pedidosMaestros.find((pm: any) => {
-          const frPm = pm.fechaRequerida
-            ? new Date(pm.fechaRequerida).toISOString().split("T")[0]
-            : "sin-fecha";
-          return pm.institucionId === instId && frPm === fr;
-        });
+        // 🔥 MAGIA: Buscamos el ID del contrato más viejo de esta escuela, fecha y vendedor
+        const pedidoBase = pedidosMaestros.find((pm) => mismoGrupo(pm, ped));
         const idMaestro = pedidoBase ? pedidoBase.id : ped.id;
 
         mapaEscuelas.set(grupoKey, {
           id: grupoKey,
+          bodega,
           institucionId: instId,
           institucionNombre: ped.institucion?.nombre || "Sin Escuela",
           codigoPedido: `PED-${idMaestro.slice(0, 6).toUpperCase()}`, // 🔥 CÓDIGO ÚNICO E INMUTABLE
@@ -256,6 +260,17 @@ export async function PUT(request: Request) {
     if (!hasPermission(session, "operaciones:ver")) return forbiddenResponse();
     const body = await request.json();
     const { modo } = body;
+    if (
+      await tocaPedidosAjenos(session, {
+        pedidos: [body.pedidoIds],
+        prendas: [body.prendaIds],
+        grupo: leerIdGrupo(body.institucionId),
+      })
+    )
+      return NextResponse.json(
+        { error: "Este pedido es de otro vendedor." },
+        { status: 403 },
+      );
     if (modo === "cambiar_fecha_requerida") {
       const { pedidoIds, nuevaFecha, motivo } = body;
 
@@ -289,36 +304,67 @@ export async function PUT(request: Request) {
     }
     if (modo === "asignacion_stock") {
       const { institucionId, stockAsignado, fechaEstimadaConfeccion } = body;
-      const realInstId = institucionId.split("_")[0];
-      const frStr = institucionId.includes("_")
-        ? institucionId.split("_")[1]
-        : null;
+      const grupo = leerIdGrupo(institucionId);
+      if (!grupo || !stockAsignado || typeof stockAsignado !== "object")
+        return NextResponse.json(
+          { error: "Actualiza la página y vuelve a abrir el pedido." },
+          { status: 400 },
+        );
+      const {
+        institucionId: realInstId,
+        fecha: frStr,
+        bodega,
+        usuarioId,
+      } = grupo;
+      const esElectro = bodega === "ELECTRO";
+      const bodegaPropia = await bodegaDelUsuario(session.id);
+      if (bodegaPropia && bodegaPropia !== bodega)
+        return NextResponse.json(
+          { error: "Este pedido pertenece a la otra bodega." },
+          { status: 403 },
+        );
       let fechaParseada = null;
       if (fechaEstimadaConfeccion) {
         const fechaLimpia = fechaEstimadaConfeccion.split("T")[0];
         fechaParseada = new Date(`${fechaLimpia}T12:00:00Z`);
       }
       const whereClause: any = {
-        pedido: { institucionId: realInstId },
+        ...filtroBodega(bodega),
+        pedido: {
+          institucionId: realInstId,
+          usuarioId,
+          estado: { not: "Borrador" },
+        },
         estadoOperacion: "Pendiente en revision",
         guiaDespachoId: null,
       };
-      if (frStr && frStr !== "sin-fecha") {
+      if (frStr !== "sin-fecha") {
         const startOfDay = new Date(`${frStr}T00:00:00.000Z`);
         const endOfDay = new Date(`${frStr}T23:59:59.999Z`);
         whereClause.pedido.fechaRequerida = { gte: startOfDay, lte: endOfDay };
-      } else if (frStr === "sin-fecha") {
+      } else {
         whereClause.pedido.fechaRequerida = null;
       }
       const prendasPendientes = await prisma.detallePedido.findMany({
         where: whereClause,
         orderBy: { pedidoId: "asc" },
       });
+      if (
+        esElectro &&
+        !Object.values(stockAsignado).some((n) => parseInt(String(n)) > 0)
+      )
+        return NextResponse.json(
+          {
+            error:
+              "Ingresa los equipos que tienes en stock. Los que falten seguirán pendientes.",
+          },
+          { status: 400 },
+        );
       const personalizadas: any[] = [];
       const genericasPorContrato = new Map();
       const distribucion = new Map<
         string,
-        { produccion: number; despacho: number }
+        { produccion: number; despacho: number; pendiente: number }
       >();
       const registrarDistribucion = (
         pedidoId: string,
@@ -328,13 +374,17 @@ export async function PUT(request: Request) {
         const resumen = distribucion.get(pedidoId) || {
           produccion: 0,
           despacho: 0,
+          pendiente: 0,
         };
-        resumen.produccion += produccion;
+        // Lo que falta de electro espera stock; lo que falta de textil se confecciona.
+        if (esElectro) resumen.pendiente += produccion;
+        else resumen.produccion += produccion;
         resumen.despacho += despacho;
         distribucion.set(pedidoId, resumen);
       };
       for (const p of prendasPendientes) {
-        const esPersonalizado = p.observacion && p.observacion.trim() !== "";
+        const esPersonalizado =
+          !esElectro && p.observacion && p.observacion.trim() !== "";
         if (esPersonalizado) {
           personalizadas.push(p);
         } else {
@@ -413,20 +463,24 @@ export async function PUT(request: Request) {
               cantidad: faltante,
               bordado: prenda.bordado,
               observacion: prenda.observacion,
+              esObsequio: prenda.esObsequio,
               operarioAsignadoId: prenda.operarioAsignadoId,
-              estadoOperacion: "En produccion",
+              estadoOperacion: esElectro
+                ? "Pendiente en revision"
+                : "En produccion",
               estadoProduccion: "Planificacion",
             };
-            if (fechaParseada)
+            if (fechaParseada && !esElectro)
               dataCreate.fechaEstimadaConfeccion = fechaParseada;
             await prisma.detallePedido.create({ data: dataCreate });
             registrarDistribucion(prenda.pedidoId, faltante, stockDisponible);
             stockAsignado[key] = 0;
           } else {
-            await prisma.detallePedido.update({
-              where: { id: prenda.id },
-              data: dataProduccion,
-            });
+            if (!esElectro)
+              await prisma.detallePedido.update({
+                where: { id: prenda.id },
+                data: dataProduccion,
+              });
             registrarDistribucion(prenda.pedidoId, prenda.cantidad, 0);
           }
         }
@@ -463,7 +517,11 @@ export async function PUT(request: Request) {
               const resumen = distribucion.get(pedido.id)!;
               return {
                 titulo: "Stock distribuido",
-                mensaje: `Contrato ${pedido.numContrato || "sin número"}: ${resumen.produccion} prenda(s) a producción y ${resumen.despacho} disponible(s) para despacho.`,
+                mensaje: `Contrato ${pedido.numContrato || "sin número"}: ${
+                  esElectro
+                    ? `${resumen.despacho} equipo(s) disponible(s) para despacho y ${resumen.pendiente} pendiente(s) de stock.`
+                    : `${resumen.produccion} prenda(s) a producción y ${resumen.despacho} disponible(s) para despacho.`
+                }`,
                 tipoModulo: "PEDIDOS",
                 urlDestino: "/pedidos",
                 usuarioDestinoId: pedido.usuarioId,
@@ -483,6 +541,72 @@ export async function PUT(request: Request) {
         message: "Balance procesado exitosamente.",
       });
     }
+    // Equipos que ya están en bodega: pasan directo a Despacho para su guía.
+    if (modo === "enviar_despacho") {
+      if (!hasPermission(session, "operaciones:asignar_stock"))
+        return forbiddenResponse();
+      const ids = Array.isArray(body.prendaIds)
+        ? [...new Set<string>(body.prendaIds)]
+        : [];
+      if (!ids.length)
+        return NextResponse.json(
+          { error: "Selecciona al menos un equipo." },
+          { status: 400 },
+        );
+      if ((await bodegaDelUsuario(session.id)) === "TEXTIL")
+        return NextResponse.json(
+          { error: "Este pedido pertenece a la otra bodega." },
+          { status: 403 },
+        );
+      const pedidos = await prisma.$transaction(async (tx) => {
+        const where = {
+          id: { in: ids },
+          ...filtroBodega("ELECTRO"),
+          estadoOperacion: "Pendiente en revision",
+          guiaDespachoId: null,
+          pedido: { estado: { not: "Borrador" } },
+        };
+        const equipos = await tx.detallePedido.findMany({
+          where,
+          select: {
+            cantidad: true,
+            pedido: { select: { id: true, usuarioId: true, numContrato: true } },
+          },
+        });
+        const { count } = await tx.detallePedido.updateMany({
+          where,
+          data: { estadoOperacion: "Despacho", estadoProduccion: "Terminado" },
+        });
+        if (equipos.length !== ids.length || count !== ids.length)
+          throw new EquiposNoDisponibles();
+        const resumen = new Map<
+          string,
+          (typeof equipos)[number]["pedido"] & { cantidad: number }
+        >();
+        for (const { pedido, cantidad } of equipos)
+          resumen.set(pedido.id, {
+            ...pedido,
+            cantidad: (resumen.get(pedido.id)?.cantidad ?? 0) + cantidad,
+          });
+        return [...resumen.values()];
+      });
+      try {
+        const avisos = await prisma.notificacion.createManyAndReturn({
+          data: pedidos.map((p) => ({
+            titulo: "Equipos en Despacho",
+            mensaje: `Contrato ${p.numContrato || "sin número"}: ${p.cantidad} equipo(s) pasaron a Despacho.`,
+            tipoModulo: "PEDIDOS",
+            urlDestino: "/pedidos",
+            usuarioDestinoId: p.usuarioId,
+          })),
+          select: { id: true },
+        });
+        await enviarPushNotificaciones(avisos.map((a) => a.id));
+      } catch (error) {
+        console.error("No se pudo avisar al vendedor:", error);
+      }
+      return NextResponse.json({ success: true });
+    }
     const {
       prendaIds,
       nuevoEstado,
@@ -496,6 +620,20 @@ export async function PUT(request: Request) {
         { status: 400 },
       );
     }
+    if (
+      nuevoEstado &&
+      esEstadoDeTaller(String(nuevoEstado)) &&
+      (await prisma.detallePedido.count({
+        where: { id: { in: prendaIds }, ...filtroBodega("ELECTRO") },
+      }))
+    )
+      return NextResponse.json(
+        {
+          error:
+            "Los equipos electro no pasan por Producción. Usa el botón Enviar a Despacho.",
+        },
+        { status: 400 },
+      );
     const updateData: any = {};
     if (nuevoEstado) updateData.estadoOperacion = nuevoEstado;
 
@@ -536,6 +674,14 @@ export async function PUT(request: Request) {
       message: "Estado actualizado correctamente.",
     });
   } catch (error) {
+    if (error instanceof EquiposNoDisponibles)
+      return NextResponse.json(
+        {
+          error:
+            "Algunos equipos ya no están pendientes. Actualiza la página y vuelve a intentar.",
+        },
+        { status: 409 },
+      );
     console.error("Error Operaciones PUT:", error);
     return NextResponse.json(
       { error: "Error al actualizar operaciones" },
